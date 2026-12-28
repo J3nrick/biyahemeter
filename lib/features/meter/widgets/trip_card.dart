@@ -40,7 +40,7 @@ class TripCard extends StatelessWidget {
       '${trip.distanceKm.toStringAsFixed(2)} km',
       mins > 0 ? '$mins min' : '${trip.duration.inSeconds} s',
       if (trip.waitingMinutes >= 1)
-        '${trip.waitingMinutes.toStringAsFixed(0)} min waiting',
+        '${trip.waitingMinutes.floor()} min waiting',
     ];
 
     return MediaQuery.withNoTextScaling(

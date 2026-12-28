@@ -58,6 +58,13 @@ SDK report may list Firebase; answer that it is unused.
 
 ## iOS: TestFlight from GitHub Actions (no Mac needed)
 
+The store listing (name, description, keywords, review notes, last checks) is in
+[APP_STORE.md](APP_STORE.md). The app is iPhone-only and portrait-only. Adding
+iPad later is allowed; removing it after release is not.
+
+Apple takes only builds made with Xcode 26 (iOS 26 SDK) or later since April 28,
+2026, so both workflows run on `macos-26` and pick the newest Xcode 26.
+
 [`.github/workflows/testflight.yml`](../.github/workflows/testflight.yml) builds
 a signed release on a macOS runner and uploads it to TestFlight. Everything below
 is done in a browser plus Git Bash / PowerShell on Windows. All the files you
@@ -183,8 +190,9 @@ runs, and `xcodebuild -exportArchive` uploads the result with the API key.
 
 ## Store listing
 
-- Host [PRIVACY_POLICY.md](PRIVACY_POLICY.md) at a public URL once its
-  bracketed fields are filled in. Both stores require the URL.
+- The web build serves the privacy policy (`web/privacy.html`) and a help page
+  (`web/support.html`). Fill in their bracketed fields, then deploy. Both stores
+  require the policy URL.
 - Play Data safety: no data collected or shared. Location is processed only on
   the device, and Play doesn't count on-device processing as collection.
   User-initiated sharing through the share sheet is also exempt.
@@ -202,8 +210,8 @@ Suggested short description:
 > affiliated with the LTFRB; not a substitute for a sealed taximeter.
 
 ### Government information (Google Play policy)
-The app shows rates based on LTFRB fares. Keep the in-app notice (Settings →
-Fare matrix) and put the same in the store description: *"Not affiliated with
+The app shows rates based on LTFRB fares. Keep the in-app notice (`RatesNotice`: ride
+picker and Settings) and put the same in the store description: *"Not affiliated with
 or endorsed by the LTFRB. Rate source: LTFRB public fare announcements —
 https://ltfrb.gov.ph."* When rates change, update `FarePreset.presets` and the
 store text together.

@@ -1,9 +1,10 @@
 # Biyahe Meter Privacy Policy
 
-> **Draft for review.** Fill in the bracketed fields, check that it still matches
-> the app, then host it at a public URL (both Google Play and the App Store ask
-> for one). Settings/agreement storage describes the persistence work on the
-> `feat/persist-state` branch; adjust if that lands differently.
+> **Before submitting:** fill in `[DATE]`, `[DEVELOPER NAME]` and
+> `[CONTACT EMAIL]` here **and** in `web/privacy.html` (same text; the web build
+> serves it at https://biyahemeter.vercel.app/privacy.html, the URL the App
+> Store asks for and the app links to). The short version inside the app is
+> `lib/features/settings/privacy_screen.dart`. Keep the three in step.
 
 _Last updated: [DATE]_
 
@@ -35,8 +36,8 @@ share your personal data.
 Trip history (start and end time, distance, waiting time, fare breakdown and
 discount, fuel estimate, fare preset, and the start and end coordinates), your
 settings, your acceptance of the in-app agreements and, if you split a fare, the
-names, amounts and payment number you type in are saved on your phone
-in the app's local database (Hive). Map tiles are cached on your phone
+names, amounts and payment number you type in are saved on your phone in the
+app's local database. Map tiles are cached on your phone
 too, so maps load faster and work offline.
 
 This data never leaves your phone unless you share it yourself (see below). It
@@ -58,11 +59,19 @@ The **Check official rates** link opens the LTFRB website in your browser, and
 
 ## Sharing you choose to do
 
-When you use **Share receipt**, **Share my trip** or **Send to the group
-chat**, the app opens your phone's share sheet with a receipt or message containing the trip details, your
-current coordinates and a Google Maps link. Nothing is sent until you choose
-an app and a recipient. What happens after that is up to the app you send it
-with.
+Sharing a trip, a split or your live trip opens your phone's share sheet.
+Nothing is sent until you choose an app and a recipient. What is in it:
+
+- **Picture:** the fare, distance, time and the shape of your route. No map and
+  no coordinates.
+- **PDF** and **Message:** the trip details, with where the trip started and
+  ended.
+- **Share my trip:** the fare so far and your current location, with a Google
+  Maps link.
+- **Send to the group chat:** each person's share, and the payment number if
+  you typed one. No location.
+
+What happens after that is up to the app you send it with.
 
 ## Notifications
 

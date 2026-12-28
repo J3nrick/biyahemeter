@@ -516,7 +516,7 @@ class _TripLine extends StatelessWidget {
                   if (preset.waitingPerMinute > 0) ...[
                     const SizedBox(width: 26),
                     cell(
-                      meter.waitingMinutes.toStringAsFixed(0),
+                      '${meter.waitingMinutes.floor()}',
                       'min waiting',
                     ),
                   ],
@@ -661,7 +661,11 @@ class _Details extends StatelessWidget {
         heading('How it adds up'),
         if (b != null) ...[
           LedgerRow(
-            p.includedKm > 0 ? 'Minimum fare' : 'Flagdown',
+            p.includedKm > 0
+                ? 'Minimum fare'
+                : p.isFuelBased
+                ? 'Starting fare'
+                : 'Flagdown',
             money(b.flagdown),
             note: p.includedKm > 0
                 ? 'Covers the first ${plain(p.includedKm)} km'

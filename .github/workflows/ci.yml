@@ -21,9 +21,18 @@ jobs:
   # The dev machine is Windows, so this is where iOS actually gets compiled.
   # macOS runners are free for public repos.
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
+      # Apple only takes builds made with Xcode 26 (iOS 26 SDK) or later. Stay on
+      # 26 until Flutter's app template is ready for the next one.
+      - name: Use Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$xcode" ] || { echo "::error::No Xcode 26 on this runner"; ls -d /Applications/Xcode*; exit 1; }
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.38.7
@@ -32,3 +41,11 @@ jobs:
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
       - run: test -d build/ios/iphoneos/Runner.app/PlugIns/BiyaheMeterWidget.appex && ls -R build/ios/iphoneos/Runner.app/PlugIns
+      # What App Review looks for in the finished app.
+      - run: |
+          app=build/ios/iphoneos/Runner.app
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/PlugIns/BiyaheMeterWidget.appex/PrivacyInfo.xcprivacy"
+          for k in CFBundleShortVersionString CFBundleVersion DTSDKName MinimumOSVersion UIDeviceFamily CFBundleIcons; do
+            /usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist"
+          done

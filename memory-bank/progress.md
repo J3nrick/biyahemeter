@@ -20,6 +20,9 @@
 - Upgraded Splash Screen (`SplashScreen` in `premium_splash_view.dart`) with the high-energy **Neon Transit Beam Reveal & Hyperspace Zoom**: animated horizontal laser transit streak across the road baseline with cascading speed dash ignition, upward scanning wavefront revealing stencil lettering, electric header pop, specular liquid sheen glint, and a dynamic 3.4x hyperspace forward zoom transition into the onboarding agreements flow.
 
 - v1.1.0: fare rates effective 28 Sept 2026, `FarePreset.includedKm` and `perPassenger` for jeepneys, barkada mode, fare splitting, "road is the meter" splash with vector logo, bundled fonts, web PDF receipts, location-permission messages, remembered dark mode.
+- v2.0.0: ticket redesign of every screen (replaces the glass/premium components above), ride picker, one-tap agreements then first ride, day/night/same-as-phone, past-trip tickets with delete, PDF in the same style, new app icon (light, dark, tinted), Live Activity in ticket colours.
+- App Store: Runner privacy manifest, iPhone-only and portrait-only, Xcode 26 in CI, hosted privacy and help pages, listing text.
+- Fixed: the fare sheet couldn't be pulled up while a trip was running; reopening a split lost the saved choices; map credit was hidden behind the sheet.
 
 ## Known Issues / Bugs
 - Regular taxi flagdown (P65) was announced as provisional; recheck before each release.

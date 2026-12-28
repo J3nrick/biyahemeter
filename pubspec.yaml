@@ -121,7 +121,8 @@ flutter_launcher_icons:
 #   dart run flutter_native_splash:create
 flutter_native_splash:
   color: "#0F3D34"
-  fullscreen: true
+  # Off on purpose: on iOS it would hide the status bar in the app too.
+  fullscreen: false
   android_12:
     # Android 12+ always draws an icon on the system splash; make it invisible.
     image: assets/native_splash/transparent.png

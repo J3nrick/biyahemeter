@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en-PH">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy - Biyahe Meter</title>
+  <meta name="description" content="What Biyahe Meter does with your location and trips.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    @font-face { font-family: Saira; src: url(assets/assets/fonts/Saira-400.ttf); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Saira; src: url(assets/assets/fonts/Saira-700.ttf); font-weight: 700; font-display: swap; }
+    :root { --page: #fff; --ink: #0F3D34; --rule: #C9D6D0; --paper: #F6D860; --on: #0F3D34; }
+    @media (prefers-color-scheme: dark) { :root { --page: #0A2822; --ink: #E4EFE8; --rule: #2A5147; --paper: #14473C; --on: #F6D860; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.55 Saira, system-ui, sans-serif; }
+    header { background: var(--paper); color: var(--on); }
+    header div, main { max-width: 42rem; margin: 0 auto; padding: 1.75rem 1.25rem; }
+    header a { color: inherit; font-weight: 700; }
+    h1 { font-size: 2.1rem; line-height: 1.1; margin: .6rem 0 0; text-wrap: balance; }
+    h2 { font-size: 1.3rem; margin: 1.6rem 0 .3rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+    p, ul { margin: .5rem 0; } ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
+    a { color: inherit; } a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header><div>
+    <a href="./">Biyahe Meter</a>
+    <h1>Privacy policy</h1>
+  </div></header>
+  <main>
+    <!-- Same text as docs/PRIVACY_POLICY.md. Fill in the [BRACKETS] in both. -->
+    <p>Last updated: [DATE]</p>
+    <p>Biyahe Meter ("the app") is a fare estimator for taxis and other rides in the Philippines. It is not a sealed taximeter and is not affiliated with the LTFRB. It is made by [DEVELOPER NAME] ("we"). This policy explains what the app does with your information.</p>
+    <p><strong>Summary:</strong> the app uses your location only to measure your trip and work out the fare. Your trips are saved only on your phone. We have no servers, no accounts and no analytics or advertising SDKs, and we do not collect, sell or share your personal data.</p>
+    <h2>Location</h2>
+    <ul><li>The app asks for precise location so it can measure the distance you travel and calculate the fare.</li><li>It reads your location only while you have the map open or a trip is running. During a trip it keeps tracking with the screen off or the app in the background, so the fare stays accurate:<ul><li><strong>Android:</strong> a "Trip in progress" notification stays visible for as long as tracking runs.</li><li><strong>iOS:</strong> the location indicator in the status bar shows while tracking runs.</li></ul></li><li>When you stop the trip, background tracking stops. The app never reads your location in the background when no trip is running.</li><li>Location is never sent to us.</li></ul>
+    <h2>Data stored on your phone</h2>
+    <p>Trip history (start and end time, distance, waiting time, fare breakdown and discount, fuel estimate, fare preset, and the start and end coordinates), your settings, your acceptance of the in-app agreements and, if you split a fare, the names, amounts and payment number you type in are saved on your phone in the app's local database. Map tiles are cached on your phone too, so maps load faster and work offline.</p>
+    <p>This data never leaves your phone unless you share it yourself (see below). It is deleted when you clear the app's data or uninstall the app.</p>
+    <h2>Services the app connects to</h2>
+    <p>To show the map (in both light and dark mode), the app downloads map tiles from OpenStreetMap (<a href="https://tile.openstreetmap.org">tile.openstreetmap.org</a>), covered by the <a href="https://osmfoundation.org/wiki/Privacy_Policy">OSMF Privacy Policy</a>.</p>
+    <p>Like any website you visit, this server receives your IP address and which map tiles you requested, which reveals the area you are looking at. It does not receive your GPS location, your trips or any account information.</p>
+    <p>The <strong>Check official rates</strong> link opens the LTFRB website in your browser, and <strong>Call 911</strong> opens your phone's dialer. The app sends nothing in either case.</p>
+    <h2>Sharing you choose to do</h2>
+    <p>Sharing a trip, a split or your live trip opens your phone's share sheet. Nothing is sent until you choose an app and a recipient. What is in it:</p>
+    <ul><li><strong>Picture:</strong> the fare, distance, time and the shape of your route. No map and no coordinates.</li><li><strong>PDF</strong> and <strong>Message:</strong> the trip details, with where the trip started and ended.</li><li><strong>Share my trip:</strong> the fare so far and your current location, with a Google Maps link.</li><li><strong>Send to the group chat:</strong> each person's share, and the payment number if you typed one. No location.</li></ul>
+    <p>What happens after that is up to the app you send it with.</p>
+    <h2>Notifications</h2>
+    <p>During a trip the app shows an ongoing notification (Android) or a Live Activity on the Lock Screen and in the Dynamic Island (iOS) with the running fare, distance and time. These are created on your phone; we do not send push notifications and the app does not use a push notification service.</p>
+    <h2>Children</h2>
+    <p>The app is not directed at children under 13 and does not knowingly collect data from anyone.</p>
+    <h2>Changes</h2>
+    <p>If this policy changes, we will update this page and the "Last updated" date.</p>
+    <h2>Contact</h2>
+    <p>Questions about this policy: [CONTACT EMAIL]</p>
+  </main>
+</body>
+</html>

@@ -269,16 +269,12 @@ class _TripSheetState extends State<TripSheet> {
               const SizedBox(height: 10),
               LedgerRow('Starting fare', money(trip.baseFare)),
               LedgerRow('Distance', money(trip.distanceFare)),
-              LedgerRow(
-                'Waiting',
-                money(trip.waitingFare),
-                last: !discounted,
-              ),
+              if (trip.waitingFare > 0)
+                LedgerRow('Waiting', money(trip.waitingFare)),
               if (discounted)
                 LedgerRow(
                   '${trip.discountPercent.toStringAsFixed(0)}% off',
                   '−${money(trip.discountAmount)}',
-                  last: true,
                 ),
             ],
           ),

@@ -1,5 +1,5 @@
 // GENERATED: vector redraw of the Biyahe Meter logo (viewBox 1308 x 452).
-// Coordinates match assets/images/logo_dark_hd.png, so the two can be swapped.
+// Coordinates match assets/images/logo_dark_hd.png.
 import 'dart:ui';
 
 /// One part of the BIYAHE wordmark. Letters are stencils, so a letter can be
