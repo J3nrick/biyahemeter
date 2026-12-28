@@ -23,13 +23,13 @@ private let sharedDefaults = UserDefaults(suiteName: "group.ph.biyahemeter.app")
 
 // The app's ticket: bottle-green ink on the ride's paper (lib/core/theme/stock.dart).
 private let bottle = Color(red: 0x0F / 255, green: 0x3D / 255, blue: 0x34 / 255)
-private let yellow = Color(red: 0xF6 / 255, green: 0xD8 / 255, blue: 0x60 / 255)
+private let taxiPaper = Color(red: 0xF6 / 255, green: 0xD8 / 255, blue: 0x60 / 255)
 
 private extension Color {
   /// "F6D860" as sent by TripLiveService; the taxi's yellow if it's missing.
   init(paper hex: String) {
     guard hex.count == 6, let v = UInt32(hex, radix: 16) else {
-      self = yellow
+      self = taxiPaper
       return
     }
     self.init(
