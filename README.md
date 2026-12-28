@@ -1,16 +1,40 @@
-# biyahe_meter
+# Biyahe Meter
 
-A new Flutter project.
+Fare estimator and bill splitter for rides in the Philippines. It measures your
+trip by GPS, works out the fare as you go, and divides it between friends.
 
-## Getting Started
+- **Live fare** for taxi, TNVS, jeepney, tricycle, or your own car's fuel cost
+- **Barkada mode**: pick how many are riding and see each person's share live
+- **Split the fare** after the trip: equally, by drop-off point, or custom;
+  with toll/parking/tip, 20% discounts per person, and a message for the group chat
+- Works with the screen off (Android notification, iOS Live Activity)
+- No account, no server. Trips stay on the phone
 
-This project is a starting point for a Flutter application.
+Fares are estimates based on LTFRB rates. Biyahe Meter is not affiliated with
+the LTFRB and is not a substitute for a sealed taximeter.
 
-A few resources to get you started if this is your first Flutter project:
+## Run it
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Flutter 3.38.7 (the version CI and Vercel use).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run            # phone or emulator
+flutter run -d chrome  # web
+flutter analyze && flutter test
+```
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `lib/core/models/fare_preset.dart` | **Fare rates.** Update these when the LTFRB does, and bump `ratesVersion` |
+| `lib/features/meter/` | GPS metering, home screen, trip summary |
+| `lib/features/split/` | Bill splitting: maths (`fare_split.dart`), saved group, screen |
+| `lib/features/onboarding/premium_splash_view.dart` | Splash animation |
+| `lib/core/brand/logo_paths.dart` | The logo as vector paths |
+
+## Release
+
+Web: every push to `main` deploys to Vercel (`vercel.json`).
+Android and iOS: see [docs/RELEASE.md](docs/RELEASE.md).

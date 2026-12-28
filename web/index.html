@@ -1,11 +1,16 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-PH">
 <head>
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Biyahe Meter — fare estimator for Philippine rides. Know your fare. Plan your byahe.">
+  <meta name="description" content="Estimate taxi, TNVS, jeepney and tricycle fares from your GPS trip, then split the bill with your barkada.">
+  <meta name="theme-color" content="#060D20">
+  <meta property="og:title" content="Biyahe Meter">
+  <meta property="og:description" content="Know your fare before you pay. Split it with your barkada.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/Icon-512.png">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,7 +40,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 48%, #0A142D 0%, #060B1A 55%, #03050B 100%);
+      background: #060D20;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
     flt-glass-pane,
@@ -59,11 +64,26 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 50% 48%, #0A142D 0%, #060B1A 55%, #03050B 100%);
+      background: #060D20;
       z-index: 9999;
-      transition: opacity 400ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity 180ms linear;
       user-select: none;
       -webkit-user-select: none;
+    }
+    /* The logo's road and lane dashes, while the app downloads. */
+    #splash svg {
+      width: min(76vw, 460px);
+      overflow: visible;
+    }
+    #splash .lane rect {
+      animation: lane 1.1s linear infinite;
+    }
+    @keyframes lane {
+      0%, 60%, 100% { opacity: 0.16; }
+      25% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .lane rect { animation: none; opacity: 0.6; }
     }
     #splash.fade-out {
       opacity: 0;
@@ -77,15 +97,18 @@
       splash.classList.add("fade-out");
       setTimeout(() => {
         splash.remove();
-      }, 400);
+      }, 180);
     }
     window.addEventListener("flutter-first-frame", removeSplashFromWeb);
-    setTimeout(removeSplashFromWeb, 6000);
+    // If loading fails, don't leave people staring at a loader forever.
+    setTimeout(removeSplashFromWeb, 30000);
   </script>
 </head>
 <body>
-  <!-- Plain backdrop only: the animated Flutter splash is the brand moment. -->
-  <div id="splash"></div>
+  <!-- A lane-dash loader only: the animated Flutter splash is the brand moment. -->
+  <div id="splash" role="status" aria-label="Loading Biyahe Meter">
+    <svg viewBox="0 -14 470 28" fill="#2FB6F8" aria-hidden="true"><g class="lane"><rect x="0" y="-9.0" width="18.0" height="18.0" rx="2.5" style="animation-delay:0ms"/><rect x="30" y="-8.6" width="17.2" height="17.2" rx="2.5" style="animation-delay:55ms"/><rect x="60" y="-8.2" width="16.4" height="16.5" rx="2.5" style="animation-delay:110ms"/><rect x="90" y="-7.9" width="15.6" height="15.7" rx="2.5" style="animation-delay:165ms"/><rect x="120" y="-7.5" width="14.8" height="15.0" rx="2.5" style="animation-delay:220ms"/><rect x="150" y="-7.1" width="14.0" height="14.2" rx="2.5" style="animation-delay:275ms"/><rect x="180" y="-6.7" width="13.2" height="13.4" rx="2.5" style="animation-delay:330ms"/><rect x="210" y="-6.3" width="12.4" height="12.7" rx="2.5" style="animation-delay:385ms"/><rect x="240" y="-6.0" width="11.6" height="11.9" rx="2.5" style="animation-delay:440ms"/><rect x="270" y="-5.6" width="10.8" height="11.2" rx="2.5" style="animation-delay:495ms"/><rect x="300" y="-5.2" width="10.0" height="10.4" rx="2.5" style="animation-delay:550ms"/><rect x="330" y="-4.8" width="9.2" height="9.6" rx="2.5" style="animation-delay:605ms"/><rect x="360" y="-4.4" width="8.4" height="8.9" rx="2.5" style="animation-delay:660ms"/><rect x="390" y="-4.1" width="7.6" height="8.1" rx="2.5" style="animation-delay:715ms"/><rect x="420" y="-3.7" width="6.8" height="7.4" rx="2.5" style="animation-delay:770ms"/><rect x="450" y="-3.3" width="6.0" height="6.6" rx="2.5" style="animation-delay:825ms"/></g></svg>
+  </div>
 
   <script src="flutter_bootstrap.js" async></script>
 </body>

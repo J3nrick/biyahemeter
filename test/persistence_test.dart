@@ -77,7 +77,7 @@ void main() {
     final restored = MeterProvider()..restoreFrom(await reopen());
     expect(restored.kmPerLiter, 15);
     expect(restored.gasPricePerLiter, 70.25);
-    expect(restored.baseFare, 50); // TNVS flagdown
+    expect(restored.baseFare, 65); // TNVS sedan flagdown
     expect(restored.activePreset.id, FarePresetId.tnvs);
     expect(restored.discountEnabled, isTrue);
     expect(restored.batterySaver, isFalse);

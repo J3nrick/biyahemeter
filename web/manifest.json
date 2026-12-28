@@ -3,9 +3,9 @@
     "short_name": "Biyahe Meter",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Fare estimator and trip calculator for rides in the Philippines.",
+    "background_color": "#060D20",
+    "theme_color": "#060D20",
+    "description": "Estimate taxi, TNVS, jeepney and tricycle fares from your GPS trip, and split them with friends.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,12 @@
             "type": "image/png",
             "purpose": "maskable"
         }
+    ],
+    "id": "/",
+    "lang": "en-PH",
+    "categories": [
+        "travel",
+        "navigation",
+        "utilities"
     ]
 }

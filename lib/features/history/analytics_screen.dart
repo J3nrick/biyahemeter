@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
 import 'package:biyahe_meter/features/history/history_provider.dart';
 import 'package:biyahe_meter/features/meter/widgets/premium_buttons.dart';
+import 'package:biyahe_meter/features/split/split_screen.dart';
 import 'package:biyahe_meter/services/analytics_service.dart';
 import 'package:biyahe_meter/services/receipt_service.dart';
 
@@ -22,7 +23,7 @@ class AnalyticsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Driver Insights'),
+        title: const Text('Trip history'),
         actions: [
           IconButton(
             tooltip: 'Export CSV',
@@ -36,11 +37,12 @@ class AnalyticsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             Text(
-              'Earnings & fuel analytics',
+              'Your fares and fuel, on this phone only',
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
             const SizedBox(height: 12),
             SegmentedButton<AnalyticsPeriod>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(
                   value: AnalyticsPeriod.today,
@@ -64,7 +66,7 @@ class AnalyticsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _InsightCard(
-              title: 'Gross earnings',
+              title: 'Total fares',
               value: money.format(snap.totalEarnings),
               subtitle: '${snap.tripCount} trips',
             ),
@@ -82,9 +84,9 @@ class AnalyticsScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _InsightCard(
-                    title: 'Net earnings',
+                    title: 'Fares minus fuel',
                     value: money.format(snap.netEarnings),
-                    subtitle: 'Fare − fuel',
+                    subtitle: 'For drivers',
                     compact: true,
                   ),
                 ),
@@ -124,7 +126,7 @@ class AnalyticsScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 28),
                 child: Text(
-                  'No trips in this period yet.\nComplete a trip to see insights.',
+                  'No trips in this period yet.\nFinish a trip and it shows up here.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
@@ -154,11 +156,29 @@ class AnalyticsScreen extends StatelessWidget {
                         '${DateFormat('MMM d · h:mm a').format(trip.endedAt)} · '
                         '${trip.distanceKm.toStringAsFixed(2)} km · ${trip.presetName}',
                       ),
-                      trailing: IconButton(
-                        tooltip: 'Share receipt',
-                        icon: const Icon(CupertinoIcons.doc_text),
-                        onPressed: () =>
-                            context.read<ReceiptService>().sharePdf(trip),
+                      onTap: () => SplitScreen.open(context, trip),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Split this fare',
+                            icon: Icon(
+                              trip.split == null
+                                  ? CupertinoIcons.person_2
+                                  : CupertinoIcons.person_2_fill,
+                              color: trip.split == null
+                                  ? null
+                                  : theme.colorScheme.primary,
+                            ),
+                            onPressed: () => SplitScreen.open(context, trip),
+                          ),
+                          IconButton(
+                            tooltip: 'Share PDF',
+                            icon: const Icon(CupertinoIcons.doc_text),
+                            onPressed: () =>
+                                context.read<ReceiptService>().sharePdf(trip),
+                          ),
+                        ],
                       ),
                     ),
                   ),

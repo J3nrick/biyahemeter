@@ -1,38 +1,30 @@
 # Active Context
 
-## Current Focus
-Implemented the user-selected **Neon Transit Beam Reveal & Hyperspace Zoom** splash animation for BiyaheMeter.
+## Current state (22 Dec 2026, v1.1.0+2)
+Pre-deploy pass: LTFRB rates of 28 Sept 2026, barkada mode and fare splitting,
+new splash, and metering fixes. `flutter analyze` clean, all tests pass, web
+release build checked in a browser. Not yet tested on a real phone.
 
-## Splash Animation Architecture:
-1. **Phase 1: Horizontal Laser Transit Streak (0.0s – 0.65s):**
-   - High-energy cyan/white laser beam sweeps across the road baseline of the logo from left to right.
-   - Cascading speed dash ignition along the right half with tactile haptic pulse (`lightImpact`).
-2. **Phase 2: Upward Energy Scan & "METER" Pop (0.65s – 1.45s):**
-   - Luminous energy wavefront sweeps up from the road bar to reveal the bold "Biyahe" stencil lettering.
-   - Electric cyan pop flash on the "METER" header with digital precision.
-3. **Phase 3: Pristine HD Lock & Specular Sheen (1.45s – 2.40s):**
-   - Logo locked in 100% full HD clarity with breathing ambient sapphire halo.
-   - Diagonal liquid specular glint sweeping across the contours (`selectionClick` haptic).
-4. **Phase 4: Hyperspace Forward Zoom (2.40s – 3.00s):**
-   - Radial velocity light streaks ignite.
-   - The logo accelerates directly towards the camera (1.0x -> 3.4x) with an ease-in exponential curve and soft luminous aperture flash, dissolving seamlessly into the Agreements Screen at exactly 3.0s.
+## Splash: "The road is the meter" (`premium_splash_view.dart`)
+A headlight lays down the logo's road, BIYAHE rises from it letter by letter,
+METER rolls digits into letters, then `SplashIris` (used in `main.dart`) opens
+the app with a GPS ping from where the map's location dot sits.
+- Hand-off at ~1.56 s on first launch, x0.62 on repeat launches. Tap skips.
+- The next screen is built at `restMs`, behind the still logo. Keep it that way:
+  building it during the animation or the iris drops frames.
+- One `CustomPainter`, vector fills from `logo_paths.dart`, gradients for glow.
+  Don't add ShaderMask, Opacity, BackdropFilter, MaskFilter.blur or saveLayer.
 
-## Splash Performance Rules (do NOT regress):
-Root causes of the earlier splash lag: two nested `ShaderMask`s over the full logo + `Opacity` (each = per-frame offscreen `saveLayer`, magnified by the 3.4x zoom), `MaskFilter.blur` glows, 24 per-ray gradient shaders per frame, full subtree rebuild every frame via `AnimatedBuilder`, and the logo being decoded on the first animated frame.
-Fix (in `premium_splash_view.dart`):
-- Entire animation is ONE `CustomPainter` with `repaint: _anim` (zero widget rebuilds); static backdrop and animated canvas in separate `RepaintBoundary`s.
-- Logo is pre-decoded to `ui.Image` BEFORE the controller starts (1.5s fallback timer).
-- No `saveLayer`: reveal = sliced `drawImageRect` + alpha; glint = clipped tinted re-draw; glows = stacked translucent shapes; rays = batched `drawPoints`.
-- Never reintroduce ShaderMask/Opacity/BackdropFilter/MaskFilter.blur on the splash.
+## Splitting (`lib/features/split/`)
+- `SplitCalculator` works in whole centavos; shares always add up to the bill.
+- The 20% discount comes off that person's share of the fare, not the extras.
+  If the whole fare was already discounted, it isn't applied twice.
+- Jeepney presets are `perPassenger`: the bill is fare x riders.
+- A split is saved inside its `TripRecord`; the group and GCash number live in
+  the `app_state` box (`BarkadaProvider`).
 
-## Deployment & Git Status:
-- Branch: `main`
-- Commit `305e18e` pushed to `origin/main` (original splash). Splash performance rewrite is committed locally; push pending user approval.
-
-
-
-
-
-
-
-
+## Metering rules worth keeping
+- One `tripId` per trip: stop, resume, stop updates one history entry.
+- GPS wobble while parked is ignored; jumps over 500 m count only if drivable.
+- If the device reports no speed, it's derived, so moving isn't billed as waiting.
+- A custom base fare survives restarts until `FarePreset.ratesVersion` changes.

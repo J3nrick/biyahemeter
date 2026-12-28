@@ -4,24 +4,28 @@ import 'package:biyahe_meter/core/models/trip_record.dart';
 class HistoryService {
   static const _boxName = 'trip_history';
   Box<dynamic>? _box;
+  Future<void>? _opening;
 
-  Future<void> init() async {
-    if (!Hive.isAdapterRegistered(0)) {
-      // Plain Map storage — no typed adapter required.
+  /// Trips are plain maps, so no typed adapter is needed.
+  Future<void> init() => _opening ??= _open();
+
+  Future<void> _open() async {
+    try {
+      _box = await Hive.openBox(_boxName);
+    } catch (_) {
+      _opening = null; // let the next call try again
+      rethrow;
     }
-    _box = await Hive.openBox(_boxName);
   }
 
-  Box<dynamic> get _requireBox {
-    final box = _box;
-    if (box == null) {
-      throw StateError('HistoryService.init() must be called first');
-    }
-    return box;
+  // Opens on demand: a trip can end before start-up has finished.
+  Future<Box<dynamic>> _ready() async {
+    await init();
+    return _box!;
   }
 
   Future<void> saveTrip(TripRecord trip) async {
-    await _requireBox.put(trip.id, trip.toMap());
+    await (await _ready()).put(trip.id, trip.toMap());
   }
 
   List<TripRecord> loadTrips() {
@@ -36,11 +40,11 @@ class HistoryService {
   }
 
   Future<void> clearAll() async {
-    await _requireBox.clear();
+    await (await _ready()).clear();
   }
 
   Future<void> deleteTrip(String id) async {
-    await _requireBox.delete(id);
+    await (await _ready()).delete(id);
   }
 
   String exportCsv(List<TripRecord> trips) {

@@ -1,36 +1,44 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:biyahe_meter/features/onboarding/agreements_screen.dart';
+import 'package:biyahe_meter/core/brand/logo_paths.dart';
 
-/// Screen 1: Splash Screen (`SplashScreen`)
+/// Screen 1: the splash. "The road is the meter."
 ///
-/// A short, clean logo reveal (Maya-style), about 1.3 s:
-/// - 0.00–0.45s  Pop: the logo scales up into place with a soft overshoot.
-/// - 0.35–0.65s  The tagline fades in.
-/// - 0.45–0.85s  Sheen: one band of light sweeps the letters.
-/// - 0.95s       Hand-off: the app starts fading in underneath.
-/// - 0.95–1.30s  Exit: the logo grows slightly and fades out.
-/// Tap anywhere to skip.
+/// 1. A headlight drives along the logo's blue road, laying it down as it goes.
+/// 2. BIYAHE rises out of the road, each letter as the car passes it.
+/// 3. METER spins like a taximeter: digits roll and click into letters.
+/// 4. [SplashIris] opens the app with a GPS ping (see main.dart).
 ///
-/// PERFORMANCE: one [CustomPainter] repainted by the controller; per frame it
-/// draws one image (two during the sheen) and one short text. No particles,
-/// no layers, no image sampling, nothing to prepare before the clock starts.
+/// First launch ~1.5 s to the hand-off, repeat launches ([quick]) ~0.9 s.
+/// Tap anywhere to skip. Reduced motion shows the finished logo, still.
+///
+/// PERFORMANCE: one [CustomPainter] repainted by the controller. Everything is
+/// vector fills parsed once; glows are gradients. No layers, blurs or images.
 class SplashScreen extends StatefulWidget {
-  final VoidCallback? onFinish;
-  final AnimationController? controller; // Optional backward compatibility
+  /// The logo is complete and still: a safe moment to build the next screen,
+  /// so its first-frame cost never lands in the middle of an animation.
+  final VoidCallback? onReady;
 
-  /// Repeat launches: same sequence played faster so the app opens sooner.
+  /// Time to show the app. Called once, also when skipped.
+  final VoidCallback? onFinish;
+
+  /// Repeat launches: same sequence, played faster.
   final bool quick;
 
   const SplashScreen({
     super.key,
+    this.onReady,
     this.onFinish,
-    this.controller,
     this.quick = false,
   });
+
+  /// Same flat navy as the native and web launch screens, so there's no blink.
+  static const navy = Color(0xFF060D20);
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -38,121 +46,72 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  static const _logoAsset = 'assets/images/logo_dark_hd.png';
-
   late final AnimationController _anim;
-
-  ImageStream? _stream;
-  ImageStreamListener? _listener;
-  ImageInfo? _logoInfo;
-  bool _resolved = false;
+  Timer? _still;
   bool _started = false;
+  bool _ready = false;
   bool _done = false;
-
-  Timer? _startFallback;
-  Timer? _safetyTimer;
-  Timer? _haptic;
-
-  double get _speed => widget.quick ? 0.65 : 1.0;
+  int _landed = 0;
 
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: Duration(
-        milliseconds: (_SplashPainter.totalMs * _speed).round(),
-      ),
-    );
-    _anim.addStatusListener((status) {
-      if (status == AnimationStatus.completed) _proceed();
-    });
-    // Hand off early in the exit so the app fades in behind the logo.
-    _anim.addListener(() {
-      if (_anim.value >= _SplashPainter.handoffFrame) _proceed();
-    });
-    // The logo is a 42 KB asset; if decoding is ever slow, don't wait on it.
-    _startFallback = Timer(const Duration(milliseconds: 400), _begin);
+    _anim =
+        AnimationController(
+            vsync: this,
+            duration: Duration(
+              milliseconds: (SplashPainter.totalMs * (widget.quick ? 0.62 : 1))
+                  .round(),
+            ),
+          )
+          ..addListener(_onTick)
+          ..addStatusListener((s) {
+            if (s == AnimationStatus.completed) _finish();
+          });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_resolved) return;
-    _resolved = true;
-
-    final stream = const AssetImage(
-      _logoAsset,
-    ).resolve(createLocalImageConfiguration(context));
-    _stream = stream;
-    _listener = ImageStreamListener((info, _) {
-      _logoInfo?.dispose();
-      _logoInfo = info.clone();
-      if (mounted) setState(() {});
-      _begin();
-    }, onError: (_, _) => _begin());
-    stream.addListener(_listener!);
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _anim.value = SplashPainter.restMs / SplashPainter.totalMs;
+      _still = Timer(const Duration(milliseconds: 700), _finish);
+    } else {
+      _anim.forward();
+    }
   }
 
-  void _begin() {
-    if (_started || !mounted) return;
-    _started = true;
-    _startFallback?.cancel();
-
-    // Reduced motion: the logo, still, then on to the app.
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _anim.value = _SplashPainter.restFrame;
-      _safetyTimer = Timer(const Duration(milliseconds: 700), _proceed);
-      return;
-    }
-
-    _anim.forward();
-    if (!kIsWeb) {
-      // A light tap as the logo lands.
-      _haptic = Timer(Duration(milliseconds: (380 * _speed).round()), () {
-        if (mounted) HapticFeedback.lightImpact().catchError((_) {});
+  void _onTick() {
+    final ms = _anim.value * SplashPainter.totalMs;
+    if (!_ready && ms >= SplashPainter.restMs) {
+      _ready = true;
+      // Not during this frame's build phase.
+      scheduleMicrotask(() {
+        if (mounted) widget.onReady?.call();
       });
     }
-    _safetyTimer = Timer(
-      _anim.duration! + const Duration(milliseconds: 300),
-      _proceed,
-    );
+    // One click per METER letter, like the drums of a real meter.
+    if (!kIsWeb && _anim.isAnimating) {
+      final landed = SplashPainter.lettersLanded(ms);
+      if (landed > _landed) {
+        _landed = landed;
+        HapticFeedback.selectionClick().ignore();
+      }
+    }
   }
 
-  void _proceed() {
-    _safetyTimer?.cancel();
-    if (!mounted || _done) return;
+  void _finish() {
+    if (_done || !mounted) return;
     _done = true;
-
-    if (widget.onFinish != null) {
-      widget.onFinish!();
-    } else {
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              const AgreementsScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              ),
-              child: child,
-            );
-          },
-          transitionDuration: const Duration(milliseconds: 450),
-        ),
-      );
-    }
+    _still?.cancel();
+    widget.onFinish?.call();
   }
 
   @override
   void dispose() {
-    _startFallback?.cancel();
-    _safetyTimer?.cancel();
-    _haptic?.cancel();
-    if (_listener != null) _stream?.removeListener(_listener!);
-    _logoInfo?.dispose();
+    _still?.cancel();
     _anim.dispose();
     super.dispose();
   }
@@ -163,24 +122,24 @@ class _SplashScreenState extends State<SplashScreen>
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: _SplashPainter.navy,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: SplashScreen.navy,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
-      child: Scaffold(
-        // Same flat navy as the native launch screen, so there's no blink.
-        backgroundColor: _SplashPainter.navy,
-        body: Semantics(
-          container: true,
-          label: 'Biyahe Meter',
-          onTapHint: 'Skip',
-          onTap: _proceed,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _proceed,
-            child: ExcludeSemantics(
+      child: Semantics(
+        container: true,
+        label: 'Biyahe Meter',
+        onTapHint: 'Skip',
+        onTap: _finish,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _finish,
+          child: ExcludeSemantics(
+            child: ColoredBox(
+              color: SplashScreen.navy,
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _SplashPainter(anim: _anim, image: _logoInfo?.image),
+                  painter: SplashPainter(_anim),
                   size: Size.infinite,
                 ),
               ),
@@ -192,112 +151,361 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-double _seg(double ms, double aMs, double bMs, [Curve curve = Curves.linear]) =>
-    curve.transform(((ms - aMs) / (bMs - aMs)).clamp(0.0, 1.0));
+double _seg(double ms, double a, double b, [Curve curve = Curves.linear]) =>
+    curve.transform(((ms - a) / (b - a)).clamp(0.0, 1.0));
 
-class _SplashPainter extends CustomPainter {
+@visibleForTesting
+class SplashPainter extends CustomPainter {
+  SplashPainter(this.anim) : super(repaint: anim);
+
   final Animation<double> anim;
-  final ui.Image? image;
 
-  _SplashPainter({required this.anim, required this.image})
-    : super(repaint: anim);
+  static const double totalMs = 1560;
 
-  static const double totalMs = 1300;
+  /// Everything has landed (also the still frame for reduced motion).
+  static const double restMs = 1290;
 
-  /// Logo fully in and still (used for reduced motion).
-  static const double restFrame = 900 / totalMs;
+  // The drive.
+  static const double _driveEnd = 880;
+  static const double _driveFrom = -90, _driveTo = 1330;
+  static const _driveCurve = Cubic(0.45, 0.05, 0.35, 1);
 
-  /// Where [SplashScreen.onFinish] fires, early in the exit.
-  static const double handoffFrame = 950 / totalMs;
+  // METER's drums.
+  static const double _rollStart = 420, _rollStep = 90, _rollMs = 460;
 
-  static const navy = Color(0xFF060D20);
+  static const _white = Color(0xFFFFFFFF);
+  static const _road = Color(0xFF2FB6F8);
+  static const _cyan = Color(0xFF41D1FF);
   static const _tagline = 'Sakay na.';
 
-  /// Visible logo inside logo_dark_hd.png (1308 × 452), scaled to [imgW].
-  static Rect cropOf(int imgW) {
-    final s = imgW / 1308;
-    return Rect.fromLTRB(18 * s, 18 * s, 1248 * s, 432 * s);
+  static final Path _roadPath = LogoPaths.parse(LogoPaths.road);
+  static final List<Path> _letters = [
+    for (final l in LogoPaths.letters) LogoPaths.parse(l.d),
+  ];
+  static final List<Path> _meter = [
+    for (final s in LogoPaths.meter) LogoPaths.parse(s.d),
+  ];
+  static final List<Path> _digits = [
+    for (final d in LogoPaths.digits) LogoPaths.parse(d),
+  ];
+
+  /// When the headlight reaches [x], per letter (inverting the drive curve).
+  static final List<double> _riseAt = [
+    for (final l in LogoPaths.letters) _timeAt(l.centerX),
+  ];
+
+  static double _headAt(double ms) =>
+      _driveFrom + (_driveTo - _driveFrom) * _seg(ms, 0, _driveEnd, _driveCurve);
+
+  static double _timeAt(double x) {
+    var lo = 0.0, hi = _driveEnd;
+    for (var i = 0; i < 24; i++) {
+      final mid = (lo + hi) / 2;
+      _headAt(mid) < x ? lo = mid : hi = mid;
+    }
+    return hi;
   }
 
-  // Soft overshoot: lands a touch past full size, then settles.
-  static const _pop = Cubic(0.34, 1.36, 0.64, 1);
+  static int lettersLanded(double ms) => LogoPaths.meter.indexed
+      .where((s) => ms >= _rollStart + s.$1 * _rollStep + _rollMs * 0.8)
+      .length;
 
-  final Paint _imagePaint = Paint()
-    ..filterQuality = FilterQuality.medium
-    ..isAntiAlias = true;
-  final Paint _sheenPaint = Paint()
-    ..filterQuality = FilterQuality.medium
-    ..colorFilter = const ColorFilter.mode(
-      Color(0x8CFFFFFF),
-      BlendMode.srcATop,
-    );
+  final Paint _fill = Paint()..isAntiAlias = true;
 
   @override
   void paint(Canvas canvas, Size size) {
     final ms = anim.value * totalMs;
-    final w = size.width, h = size.height;
-    final logoW = (w * (w >= 600 ? 0.42 : 0.70)).clamp(220.0, 400.0);
-    final logoH = logoW * 414 / 1230;
-    final center = Offset(w / 2, h / 2 - h * 0.03);
-
-    final exit = _seg(ms, 950, totalMs, Curves.easeInCubic);
-    final scale = (0.82 + 0.18 * _seg(ms, 0, 450, _pop)) * (1 + 0.12 * exit);
-    final alpha = _seg(ms, 0, 280, Curves.easeOut) * (1 - exit);
-    if (alpha <= 0.01) return;
-
-    final logo = Rect.fromCenter(
-      center: center,
-      width: logoW * scale,
-      height: logoH * scale,
+    final logoW = (size.width * (size.width >= 600 ? 0.42 : 0.76)).clamp(
+      220.0,
+      460.0,
     );
+    final s = logoW / LogoPaths.bounds.width;
+    final center = Offset(size.width / 2, size.height * 0.47);
 
-    final tagAlpha = _seg(ms, 350, 650, Curves.easeOut) * (1 - exit);
-    if (tagAlpha > 0.01) {
-      final fontSize = (logoW * 0.062).clamp(14.0, 22.0);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: _tagline,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.72 * tagAlpha),
-            fontSize: fontSize,
-            fontWeight: FontWeight.w500,
-            letterSpacing: fontSize * 0.18,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final y = center.dy + logoH / 2 + logoH * 0.22 + (1 - tagAlpha) * 6;
-      tp.paint(canvas, Offset(center.dx - tp.width / 2, y));
-      tp.dispose();
+    _paintBackdrop(canvas, size, center, logoW, _seg(ms, 0, 900));
+
+    canvas.save();
+    // A slow push-in keeps the frame alive while the logo builds.
+    final push = 0.965 + 0.035 * _seg(ms, 0, restMs, Curves.easeOutCubic);
+    canvas
+      ..translate(center.dx, center.dy)
+      ..scale(s * push)
+      ..translate(-LogoPaths.bounds.center.dx, -LogoPaths.bounds.center.dy);
+    _paintLetters(canvas, ms);
+    _paintRoad(canvas, ms);
+    _paintMeter(canvas, ms);
+    _paintHeadlight(canvas, ms);
+    canvas.restore();
+
+    _paintTagline(canvas, center, logoW, _seg(ms, 950, 1230, Curves.easeOut));
+  }
+
+  void _paintBackdrop(
+    Canvas canvas,
+    Size size,
+    Offset center,
+    double logoW,
+    double t,
+  ) {
+    if (t <= 0) return;
+    final r = logoW * 1.15;
+    _fill
+      ..color = _white
+      ..shader = ui.Gradient.radial(center, r, [
+        const Color(0xFF123065).withValues(alpha: 0.75 * t),
+        const Color(0x00123065),
+      ]);
+    canvas.drawCircle(center, r, _fill);
+    _fill.shader = null;
+  }
+
+  void _paintLetters(Canvas canvas, double ms) {
+    canvas.save();
+    // Letters come up from behind the road; the road is painted over the edge.
+    canvas.clipRect(const Rect.fromLTRB(-200, -400, 1500, 386));
+    for (var i = 0; i < _letters.length; i++) {
+      final t0 = _riseAt[i];
+      if (ms <= t0) continue;
+      final rise = _seg(ms, t0, t0 + 430, const Cubic(0.22, 1.45, 0.36, 1));
+      // Lit by the headlight as it passes, then settles to white.
+      final lit = 1 - _seg(ms, t0 + 60, t0 + 420, Curves.easeOut);
+      _fill.color = Color.lerp(_white, _cyan, lit * 0.85)!;
+      canvas
+        ..save()
+        ..translate(0, (1 - rise) * 300);
+      canvas.drawPath(_letters[i], _fill);
+      canvas.restore();
     }
+    canvas.restore();
+  }
 
-    final img = image;
-    if (img == null) return;
-    final src = cropOf(img.width);
-    _imagePaint.color = Colors.white.withValues(alpha: alpha);
-    canvas.drawImageRect(img, src, logo, _imagePaint);
-
-    // Sheen: a slanted band of light, clipped, re-drawing only logo pixels.
-    final s = _seg(ms, 450, 850, Curves.easeInOutSine);
-    if (s > 0 && s < 1) {
-      final cx = logo.left - logo.width * 0.25 + logo.width * 1.5 * s;
-      final band = logo.width * 0.08;
-      final slant = logo.height * 0.6;
-      canvas.save();
-      canvas.clipPath(
-        Path()
-          ..moveTo(cx - band + slant, logo.top)
-          ..lineTo(cx + band + slant, logo.top)
-          ..lineTo(cx + band - slant, logo.bottom)
-          ..lineTo(cx - band - slant, logo.bottom)
-          ..close(),
+  void _paintRoad(Canvas canvas, double ms) {
+    final head = _headAt(ms);
+    _fill.color = _road;
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(-100, 340, math.max(head, -100), 460))
+      ..drawPath(_roadPath, _fill)
+      ..restore();
+    // Lane dashes flip on as the car reaches them.
+    for (final (x, y, w, h) in LogoPaths.dashes) {
+      if (head < x) break;
+      final t = _seg(head, x, x + 130, Curves.easeOutBack);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, y),
+            width: w,
+            height: math.max(0.1, h * t),
+          ),
+          Radius.circular(math.min(w, h) * 0.22),
+        ),
+        _fill,
       );
-      _sheenPaint.color = Colors.white.withValues(alpha: alpha);
-      canvas.drawImageRect(img, src, logo, _sheenPaint);
+    }
+  }
+
+  void _paintMeter(Canvas canvas, double ms) {
+    const row = 66.0;
+    for (var i = 0; i < _meter.length; i++) {
+      final slot = LogoPaths.meter[i];
+      final start = _rollStart + i * _rollStep;
+      if (ms < start) break;
+      final t = _seg(ms, start, start + _rollMs, const Cubic(0.16, 1, 0.3, 1));
+      _fill.color = _cyan.withValues(alpha: _seg(ms, start, start + 90));
+      if (t >= 1) {
+        canvas.drawPath(_meter[i], _fill);
+        continue;
+      }
+      // Five digits roll past, then the letter lands on the last row.
+      const rows = 5;
+      final pos = t * rows;
+      canvas
+        ..save()
+        ..clipRect(
+          Rect.fromLTRB(
+            slot.x - 6,
+            LogoPaths.meterTop - 4,
+            slot.x + slot.width + 12,
+            LogoPaths.meterBaseline + 4,
+          ),
+        );
+      for (var r = pos.floor(); r <= pos.floor() + 1 && r <= rows; r++) {
+        final dy = (r - pos) * row;
+        canvas.save();
+        if (r == rows) {
+          canvas
+            ..translate(0, dy)
+            ..drawPath(_meter[i], _fill);
+        } else {
+          canvas
+            ..translate(
+              slot.x + slot.width / 2 - 2,
+              LogoPaths.meterBaseline + dy,
+            )
+            ..drawPath(_digits[(i * 7 + r * 3 + 4) % 10], _fill);
+        }
+        canvas.restore();
+      }
       canvas.restore();
     }
   }
 
+  void _paintHeadlight(Canvas canvas, double ms) {
+    if (ms >= _driveEnd + 160) return;
+    final x = _headAt(ms);
+    final a =
+        _seg(ms, 0, 90) * (1 - _seg(ms, _driveEnd - 200, _driveEnd + 160));
+    if (a <= 0) return;
+    const y = 398.0;
+
+    // Beam thrown ahead of the car.
+    final beam = Path()
+      ..moveTo(x, y - 7)
+      ..lineTo(x + 330, y - 88)
+      ..lineTo(x + 330, y + 46)
+      ..lineTo(x, y + 7)
+      ..close();
+    _fill
+      ..color = _white
+      ..shader = ui.Gradient.linear(Offset(x, y), Offset(x + 330, y), [
+        const Color(0xFFBFEBFF).withValues(alpha: 0.42 * a),
+        const Color(0x00BFEBFF),
+      ]);
+    canvas.drawPath(beam, _fill);
+
+    // Tail light streak behind it.
+    _fill.shader = ui.Gradient.linear(Offset(x - 260, y), Offset(x, y), [
+      const Color(0x00FFFFFF),
+      _white.withValues(alpha: 0.85 * a),
+    ]);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(x - 260, y - 5, x, y + 5),
+        const Radius.circular(5),
+      ),
+      _fill,
+    );
+
+    // The lamp.
+    _fill.shader = ui.Gradient.radial(
+      Offset(x, y),
+      92,
+      [
+        _white.withValues(alpha: a),
+        const Color(0xFF8FE3FF).withValues(alpha: 0.55 * a),
+        const Color(0x0041D1FF),
+      ],
+      const [0.0, 0.18, 1.0],
+    );
+    canvas.drawCircle(Offset(x, y), 92, _fill);
+    _fill.shader = null;
+  }
+
+  void _paintTagline(Canvas canvas, Offset center, double logoW, double t) {
+    if (t <= 0) return;
+    final fontSize = (logoW * 0.056).clamp(14.0, 22.0);
+    final tp = TextPainter(
+      text: TextSpan(
+        text: _tagline,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          color: _white.withValues(alpha: 0.78 * t),
+          fontSize: fontSize,
+          fontWeight: FontWeight.w500,
+          letterSpacing: fontSize * 0.08,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(
+      canvas,
+      Offset(
+        center.dx - tp.width / 2,
+        center.dy + logoW * 0.235 + (1 - t) * 8,
+      ),
+    );
+    tp.dispose();
+  }
+
   @override
-  bool shouldRepaint(covariant _SplashPainter old) => old.image != image;
+  bool shouldRepaint(SplashPainter old) => old.anim != anim;
+}
+
+/// Opens [child] over the splash with a GPS ping: a cyan ring that grows from
+/// where the map's location dot sits, with the app inside it.
+class SplashIris extends StatelessWidget {
+  const SplashIris({super.key, required this.animation, required this.child});
+
+  /// 0 = hidden (but built and laid out), 1 = fully open.
+  final Animation<double> animation;
+  final Widget child;
+
+  /// MapWidget keeps the dot this far above centre, clear of the fare sheet.
+  static const double _dotLift = 140;
+
+  static Offset _origin(Size s) => Offset(s.width / 2, s.height / 2 - _dotLift);
+
+  static double _radius(Size s, double t) {
+    final o = _origin(s);
+    final far = math.max(o.dy.abs(), (s.height - o.dy).abs());
+    return Offset(s.width / 2, far).distance *
+        const Cubic(0.55, 0, 0.3, 1).transform(t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _PingPainter(animation),
+      child: ClipPath(clipper: _IrisClipper(animation), child: child),
+    );
+  }
+}
+
+class _IrisClipper extends CustomClipper<Path> {
+  _IrisClipper(this.t) : super(reclip: t);
+  final Animation<double> t;
+
+  @override
+  Path getClip(Size size) {
+    if (t.value >= 1) return Path()..addRect(Offset.zero & size);
+    return Path()..addOval(
+      Rect.fromCircle(
+        center: SplashIris._origin(size),
+        radius: SplashIris._radius(size, t.value),
+      ),
+    );
+  }
+
+  @override
+  bool shouldReclip(_IrisClipper old) => old.t != t;
+}
+
+class _PingPainter extends CustomPainter {
+  _PingPainter(this.t) : super(repaint: t);
+  final Animation<double> t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = t.value;
+    if (v <= 0 || v >= 1) return;
+    final o = SplashIris._origin(size);
+    final r = SplashIris._radius(size, v);
+    final p = Paint()..style = PaintingStyle.stroke;
+    final fade = 1 - v * v;
+    for (final (grow, width, alpha) in const [
+      (0.0, 5.0, 1.0),
+      (7.0, 16.0, 0.28),
+      (34.0, 2.0, 0.5),
+      (78.0, 1.2, 0.25),
+    ]) {
+      p
+        ..strokeWidth = width
+        ..color = const Color(0xFF41D1FF).withValues(alpha: alpha * fade);
+      canvas.drawCircle(o, r + grow * (0.3 + v), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PingPainter old) => old.t != t;
 }

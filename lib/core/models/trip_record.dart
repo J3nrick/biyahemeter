@@ -1,4 +1,5 @@
 import 'package:latlong2/latlong.dart';
+import 'package:biyahe_meter/features/split/fare_split.dart';
 
 class TripRecord {
   final String id;
@@ -16,10 +17,16 @@ class TripRecord {
   final double fuelCost;
   final String presetName;
   final bool discountApplied;
+
+  /// [totalFare] is for one passenger (jeepney).
+  final bool perPassenger;
   final double? startLat;
   final double? startLng;
   final double? endLat;
   final double? endLng;
+
+  /// How the group divided it, once they have.
+  final FareSplit? split;
 
   const TripRecord({
     required this.id,
@@ -37,10 +44,12 @@ class TripRecord {
     required this.fuelCost,
     required this.presetName,
     required this.discountApplied,
+    this.perPassenger = false,
     this.startLat,
     this.startLng,
     this.endLat,
     this.endLng,
+    this.split,
   });
 
   Duration get duration => endedAt.difference(startedAt);
@@ -52,6 +61,22 @@ class TripRecord {
   }
 
   double get netEarnings => totalFare - fuelCost;
+
+  /// What there is to split. A whole-fare discount is already in [totalFare],
+  /// so the distance part is scaled down with it.
+  SplitBill get bill {
+    final gross = totalFare + discountAmount;
+    return SplitBill(
+      fare: totalFare,
+      distanceFare: gross > 0 ? distanceFare * totalFare / gross : 0,
+      distanceKm: distanceKm,
+      alreadyDiscounted: discountApplied,
+      perPassenger: perPassenger,
+    );
+  }
+
+  TripRecord withSplit(FareSplit? split) =>
+      TripRecord.fromMap(toMap()..['split'] = split?.toMap());
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -69,10 +94,12 @@ class TripRecord {
         'fuelCost': fuelCost,
         'presetName': presetName,
         'discountApplied': discountApplied,
+        'perPassenger': perPassenger,
         'startLat': startLat,
         'startLng': startLng,
         'endLat': endLat,
         'endLng': endLng,
+        'split': split?.toMap(),
       };
 
   factory TripRecord.fromMap(Map<dynamic, dynamic> map) => TripRecord(
@@ -91,10 +118,14 @@ class TripRecord {
         fuelCost: (map['fuelCost'] as num?)?.toDouble() ?? 0,
         presetName: map['presetName'] as String? ?? 'Unknown',
         discountApplied: map['discountApplied'] as bool? ?? false,
+        perPassenger: map['perPassenger'] as bool? ?? false,
         startLat: (map['startLat'] as num?)?.toDouble(),
         startLng: (map['startLng'] as num?)?.toDouble(),
         endLat: (map['endLat'] as num?)?.toDouble(),
         endLng: (map['endLng'] as num?)?.toDouble(),
+        split: map['split'] is Map
+            ? FareSplit.fromMap(map['split'] as Map)
+            : null,
       );
 
   LatLng? get startPoint =>

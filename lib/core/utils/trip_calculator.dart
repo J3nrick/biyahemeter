@@ -90,7 +90,11 @@ class TripCalculator {
       distanceFare = fuelComponent;
       waitingFare = waitingMinutes * waitingSurchargePerMinute;
     } else {
-      distanceFare = distanceKm * preset.ratePerKm;
+      final billableKm = (distanceKm - preset.includedKm).clamp(
+        0.0,
+        double.infinity,
+      );
+      distanceFare = billableKm * preset.ratePerKm;
       waitingFare = waitingMinutes * preset.waitingPerMinute;
     }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
+import 'package:biyahe_meter/features/split/fare_split.dart';
 import 'package:biyahe_meter/services/analytics_service.dart';
 import 'package:biyahe_meter/services/history_service.dart';
 
@@ -31,6 +32,26 @@ class HistoryProvider extends ChangeNotifier {
 
   Future<void> addTrip(TripRecord trip) async {
     await _history.saveTrip(trip);
+    _trips = _history.loadTrips();
+    notifyListeners();
+  }
+
+  /// Stores [split] with its trip. The trip is re-read first, because the
+  /// caller's copy may be older than what's saved.
+  Future<void> saveSplit(TripRecord trip, FareSplit split) {
+    final current = _trips.firstWhere((t) => t.id == trip.id, orElse: () => trip);
+    return addTrip(current.withSplit(split));
+  }
+
+  FareSplit? splitOf(String? tripId) {
+    for (final t in _trips) {
+      if (t.id == tripId) return t.split;
+    }
+    return null;
+  }
+
+  Future<void> deleteTrip(String id) async {
+    await _history.deleteTrip(id);
     _trips = _history.loadTrips();
     notifyListeners();
   }

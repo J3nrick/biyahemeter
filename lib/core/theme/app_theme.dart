@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// BiyaheMeter design tokens — light & dark.
 /// Business logic must never hardcode these; use Theme.of(context).
@@ -42,81 +41,94 @@ class AppTheme {
         brightness == Brightness.dark ? darkOnSurfaceMuted : lightOnSurfaceMuted;
 
     return TextTheme(
-      displayLarge: GoogleFonts.inter(
+      displayLarge: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 40,
         fontWeight: FontWeight.w800,
         letterSpacing: -1.2,
         color: base,
         height: 1.05,
       ),
-      displayMedium: GoogleFonts.inter(
+      displayMedium: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 32,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.8,
         color: base,
         height: 1.1,
       ),
-      headlineLarge: GoogleFonts.inter(
+      headlineLarge: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 24,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         color: base,
       ),
-      headlineMedium: GoogleFonts.inter(
+      headlineMedium: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 20,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
         color: base,
       ),
-      titleLarge: GoogleFonts.inter(
+      titleLarge: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 18,
         fontWeight: FontWeight.w700,
         color: base,
       ),
-      titleMedium: GoogleFonts.inter(
+      titleMedium: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: base,
       ),
-      titleSmall: GoogleFonts.inter(
+      titleSmall: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: base,
       ),
-      bodyLarge: GoogleFonts.inter(
+      bodyLarge: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 16,
         fontWeight: FontWeight.w400,
         color: base,
         height: 1.45,
       ),
-      bodyMedium: GoogleFonts.inter(
+      bodyMedium: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w400,
         color: base,
         height: 1.4,
       ),
-      bodySmall: GoogleFonts.inter(
+      bodySmall: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 12,
         fontWeight: FontWeight.w400,
         color: muted,
         height: 1.35,
       ),
-      labelLarge: GoogleFonts.inter(
+      labelLarge: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.2,
         color: base,
       ),
-      labelMedium: GoogleFonts.inter(
+      labelMedium: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 12,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.3,
         color: muted,
       ),
-      labelSmall: GoogleFonts.inter(
-        fontSize: 10,
+      labelSmall: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 11,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.4,
+        letterSpacing: 0.1,
         color: muted,
       ),
     );
@@ -131,7 +143,10 @@ class AppTheme {
   }) {
     final fallback =
         brightness == Brightness.dark ? darkOnSurface : lightOnSurface;
-    return GoogleFonts.orbitron(
+    return TextStyle(
+      fontFamily: 'Orbitron',
+      // Orbitron has no ₱; without this the web build downloads a font for it.
+      fontFamilyFallback: const ['Inter'],
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: -0.8,
@@ -206,6 +221,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: lightBackground,
@@ -213,12 +229,17 @@ class AppTheme {
       dividerColor: lightBorder,
       textTheme: _textTheme(Brightness.light),
       iconTheme: const IconThemeData(color: lightOnSurface, size: 22),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
       appBarTheme: AppBarTheme(
+        scrolledUnderElevation: 0,
         backgroundColor: lightBackground,
         foregroundColor: lightOnSurface,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: lightOnSurface,
@@ -271,6 +292,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: darkBackground,
@@ -278,12 +300,17 @@ class AppTheme {
       dividerColor: darkBorder,
       textTheme: _textTheme(Brightness.dark),
       iconTheme: const IconThemeData(color: darkOnSurface, size: 22),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
       appBarTheme: AppBarTheme(
+        scrolledUnderElevation: 0,
         backgroundColor: darkBackground,
         foregroundColor: darkOnSurface,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: darkOnSurface,

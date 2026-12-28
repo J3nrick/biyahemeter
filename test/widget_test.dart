@@ -42,10 +42,23 @@ void main() {
         applyDiscount: true,
         discountPercent: 20,
       );
-      // 45 + (10*13.50) + (5*2) = 45 + 135 + 10 = 190; 20% off => 152
-      expect(breakdown.subtotal, 190.0);
-      expect(breakdown.discountAmount, 38.0);
-      expect(breakdown.total, 152.0);
+      // 65 + (10*13.50) + (5*2) = 65 + 135 + 10 = 210; 20% off => 168
+      expect(breakdown.subtotal, 210.0);
+      expect(breakdown.discountAmount, 42.0);
+      expect(breakdown.total, 168.0);
+    });
+
+    test('jeepney minimum fare covers the first 4 km', () {
+      double fare(double km) => TripCalculator.calculateBreakdown(
+        preset: FarePreset.byId(FarePresetId.jeepney),
+        distanceKm: km,
+        waitingMinutes: 12,
+        kmPerLiter: 12,
+        gasPricePerLiter: 62.5,
+      ).total;
+      expect(fare(2.5), 14);
+      expect(fare(4), 14);
+      expect(fare(7), 20); // 14 + 3 km × ₱2; jeepneys don't charge waiting
     });
   });
 }

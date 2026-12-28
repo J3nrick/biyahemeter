@@ -19,8 +19,11 @@
 - Comprehensive UI lag elimination across the app: throttled sheet drag rebuilds, isolated pulsing GPS puck and map canvas with `RepaintBoundary`, replaced costly multi-pass GPU `BackdropFilter` shaders with performant translucent system materials, and integrated tile caching.
 - Upgraded Splash Screen (`SplashScreen` in `premium_splash_view.dart`) with the high-energy **Neon Transit Beam Reveal & Hyperspace Zoom**: animated horizontal laser transit streak across the road baseline with cascading speed dash ignition, upward scanning wavefront revealing stencil lettering, electric header pop, specular liquid sheen glint, and a dynamic 3.4x hyperspace forward zoom transition into the onboarding agreements flow.
 
+- v1.1.0: fare rates effective 28 Sept 2026, `FarePreset.includedKm` and `perPassenger` for jeepneys, barkada mode, fare splitting, "road is the meter" splash with vector logo, bundled fonts, web PDF receipts, location-permission messages, remembered dark mode.
+
 ## Known Issues / Bugs
-- None logged. All Flutter analysis and build checks passing with 0 errors.
+- Regular taxi flagdown (P65) was announced as provisional; recheck before each release.
+- OSM's public tiles allow light use only; move to a keyed provider before heavy traffic.
 
 ## Pending Queue
 - [ ] Connect trip meter and location tracking to live provider.

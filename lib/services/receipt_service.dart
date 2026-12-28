@@ -1,13 +1,12 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
+import 'package:biyahe_meter/features/split/fare_split.dart';
 
 class ReceiptService {
   Future<Uint8List> buildPdfBytes(TripRecord trip) async {
@@ -31,7 +30,7 @@ class ReceiptService {
                 ),
               ),
               pw.SizedBox(height: 4),
-              pw.Text('Digital Fare Receipt'),
+              pw.Text('Fare estimate. Not an official receipt.'),
               pw.Divider(),
               _row('Date', dateFmt.format(trip.startedAt)),
               _row('Start', timeFmt.format(trip.startedAt)),
@@ -115,12 +114,16 @@ class ReceiptService {
 
   Future<void> sharePdf(TripRecord trip) async {
     final bytes = await buildPdfBytes(trip);
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/biyahemeter_receipt_${trip.id}.pdf');
-    await file.writeAsBytes(bytes, flush: true);
+    // From memory, not a temp file: dart:io doesn't exist on the web.
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(file.path, mimeType: 'application/pdf')],
+        files: [
+          XFile.fromData(
+            bytes,
+            mimeType: 'application/pdf',
+            name: 'biyahemeter_${trip.id}.pdf',
+          ),
+        ],
         subject: 'BiyaheMeter PH Trip Receipt',
         text: _summaryText(trip),
       ),
@@ -146,6 +149,44 @@ class ReceiptService {
             '${trip.distanceKm.toStringAsFixed(1)} km',
       ),
     );
+  }
+
+  Future<void> shareText(String text, {required String subject}) =>
+      SharePlus.instance.share(ShareParams(text: text, subject: subject));
+
+  /// The message for the group chat. No GPS coordinates.
+  String splitText(TripRecord trip, FareSplit split, {String payTo = ''}) {
+    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
+    final result = split.of(trip.bill);
+    final payer = split.nameOf(split.payer);
+    final buf = StringBuffer()
+      ..writeln('Hatian sa biyahe 🚕')
+      ..writeln(
+        '${trip.presetName} · ${trip.distanceKm.toStringAsFixed(1)} km · '
+        '${DateFormat('MMM d, h:mm a').format(trip.endedAt)}',
+      )
+      ..write('Total: ${money.format(result.toPay)}');
+    if (split.extras > 0) {
+      buf.write(' (with ${money.format(split.extras)} toll/parking/tip)');
+    }
+    buf.write('\n\n');
+    for (var i = 0; i < split.riders.length; i++) {
+      final r = split.riders[i];
+      final notes = [
+        if (i == split.payer) 'paid the driver',
+        if (r.discounted && !trip.bill.alreadyDiscounted) '20% off',
+        if (split.mode == SplitMode.byDropOff && r.dropOffKm != null)
+          'off at ${r.dropOffKm!.toStringAsFixed(1)} km',
+        if (r.settled && i != split.payer) 'settled ✅',
+      ];
+      buf.writeln(
+        '• ${split.nameOf(i)}: ${money.format(result.shares[i])}'
+        '${notes.isEmpty ? '' : ' (${notes.join(', ')})'}',
+      );
+    }
+    if (payTo.isNotEmpty) buf.write('\nSend to $payer: $payTo\n');
+    buf.write('\nSplit with Biyahe Meter');
+    return buf.toString();
   }
 
   Future<void> shareSummaryText(TripRecord trip) async {

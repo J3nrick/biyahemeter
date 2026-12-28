@@ -14,11 +14,17 @@ import 'package:biyahe_meter/features/history/history_provider.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
 import 'package:biyahe_meter/features/meter/widgets/premium_buttons.dart';
 import 'package:biyahe_meter/features/meter/widgets/trip_card.dart';
+import 'package:biyahe_meter/features/split/barkada_provider.dart';
+import 'package:biyahe_meter/features/split/split_screen.dart';
 import 'package:biyahe_meter/services/receipt_service.dart';
 
-Future<void> showTripSummarySheet(BuildContext context) async {
+/// What to do with the meter after the summary closes.
+enum TripNext { keep, resume, finish }
+
+Future<TripNext> showTripSummarySheet(BuildContext context) async {
   final meter = context.read<MeterProvider>();
-  if (meter.tripStartedAt == null) return;
+  final history = context.read<HistoryProvider>();
+  if (meter.tripStartedAt == null) return TripNext.keep;
 
   final breakdown = meter.lastBreakdown;
   final fuelLiters = TripCalculator.estimateFuelLiters(
@@ -32,7 +38,8 @@ Future<void> showTripSummarySheet(BuildContext context) async {
   );
 
   final trip = TripRecord(
-    id: const Uuid().v4(),
+    // The meter's own id: resuming and stopping again updates this entry.
+    id: meter.tripId ?? const Uuid().v4(),
     startedAt: meter.tripStartedAt!,
     endedAt: meter.tripEndedAt ?? DateTime.now(),
     distanceKm: meter.distanceKm,
@@ -47,24 +54,32 @@ Future<void> showTripSummarySheet(BuildContext context) async {
     fuelCost: fuelCost,
     presetName: meter.activePreset.name,
     discountApplied: meter.discountEnabled,
+    perPassenger: meter.activePreset.perPassenger,
     startLat: meter.tripStartPosition?.latitude,
     startLng: meter.tripStartPosition?.longitude,
     endLat: meter.currentPosition?.latitude,
     endLng: meter.currentPosition?.longitude,
+    split: history.splitOf(meter.tripId),
   );
 
   // Copied now: the meter clears its route when the next trip starts.
   final route = meter.routePoints.toList();
-  await context.read<HistoryProvider>().addTrip(trip);
+  try {
+    await history.addTrip(trip);
+  } catch (_) {
+    // Storage full or blocked: still show the fare, it's what matters now.
+  }
 
-  if (!context.mounted) return;
+  if (!context.mounted) return TripNext.keep;
 
-  await showModalBottomSheet<void>(
+  final next = await showModalBottomSheet<TripNext>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => _TripSummarySheet(trip: trip, route: route),
   );
+  // Swiped away: totals stay, so an accidental Stop costs nothing.
+  return next ?? TripNext.keep;
 }
 
 class _TripSummarySheet extends StatelessWidget {
@@ -95,6 +110,7 @@ class _TripSummarySheet extends StatelessWidget {
     final muted = AppTheme.mutedOf(context);
     final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
     final receipt = context.read<ReceiptService>();
+    final barkada = context.read<BarkadaProvider>();
 
     return SafeArea(
       child: Padding(
@@ -105,7 +121,7 @@ class _TripSummarySheet extends StatelessWidget {
           ),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface.withValues(alpha: 0.94),
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(26),
             border: Border.all(
               color: AppTheme.borderOf(context).withValues(alpha: 0.6),
@@ -157,7 +173,16 @@ class _TripSummarySheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                PremiumConfirmButton(
+                  label: barkada.riding
+                      ? 'Split between ${barkada.count}'
+                      : 'Split with friends',
+                  enabled: true,
+                  icon: CupertinoIcons.person_2_fill,
+                  onPressed: () => SplitScreen.open(context, trip),
+                ),
+                const SizedBox(height: 10),
                 _line(
                   context,
                   'Distance',
@@ -186,23 +211,11 @@ class _TripSummarySheet extends StatelessWidget {
                     'Discount',
                     '- ${money.format(trip.discountAmount)}',
                   ),
-                if (trip.startPoint != null)
-                  _line(
-                    context,
-                    'Start GPS',
-                    '${trip.startLat!.toStringAsFixed(4)}, ${trip.startLng!.toStringAsFixed(4)}',
-                  ),
-                if (trip.endPoint != null)
-                  _line(
-                    context,
-                    'End GPS',
-                    '${trip.endLat!.toStringAsFixed(4)}, ${trip.endLng!.toStringAsFixed(4)}',
-                  ),
-                const SizedBox(height: 18),
-                PremiumConfirmButton(
-                  label: 'Share trip card',
-                  enabled: true,
+                const SizedBox(height: 14),
+                PremiumSurfaceButton(
                   icon: CupertinoIcons.share,
+                  title: 'Share trip card',
+                  subtitle: 'A picture of your route and fare',
                   onPressed: () => _shareCard(receipt),
                 ),
                 const SizedBox(height: 8),
@@ -227,9 +240,23 @@ class _TripSummarySheet extends StatelessWidget {
                   onPressed: () => receipt.shareSummaryText(trip),
                 ),
                 const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () =>
+                            Navigator.pop(context, TripNext.resume),
+                        child: const Text('Continue trip'),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () =>
+                            Navigator.pop(context, TripNext.finish),
+                        child: const Text('Done'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

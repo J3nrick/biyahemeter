@@ -34,7 +34,8 @@ share your personal data.
 
 Trip history (start and end time, distance, waiting time, fare breakdown and
 discount, fuel estimate, fare preset, and the start and end coordinates), your
-settings and your acceptance of the in-app agreements are saved on your phone
+settings, your acceptance of the in-app agreements and, if you split a fare, the
+names, amounts and payment number you type in are saved on your phone
 in the app's local database (Hive). Map tiles are cached on your phone
 too, so maps load faster and work offline.
 
@@ -57,8 +58,8 @@ The **Check official rates** link opens the LTFRB website in your browser, and
 
 ## Sharing you choose to do
 
-When you use **Share receipt** or **Share my trip**, the app opens your
-phone's share sheet with a receipt or message containing the trip details, your
+When you use **Share receipt**, **Share my trip** or **Send to the group
+chat**, the app opens your phone's share sheet with a receipt or message containing the trip details, your
 current coordinates and a Google Maps link. Nothing is sent until you choose
 an app and a recipient. What happens after that is up to the app you send it
 with.

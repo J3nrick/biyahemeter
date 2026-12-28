@@ -13,6 +13,7 @@ import 'package:biyahe_meter/features/meter/meter_provider.dart';
 import 'package:biyahe_meter/features/onboarding/agreements_provider.dart';
 import 'package:biyahe_meter/features/onboarding/agreements_screen.dart';
 import 'package:biyahe_meter/features/onboarding/premium_splash_view.dart';
+import 'package:biyahe_meter/features/split/barkada_provider.dart';
 import 'package:biyahe_meter/services/analytics_service.dart';
 import 'package:biyahe_meter/services/history_service.dart';
 import 'package:biyahe_meter/services/map_cache_service.dart';
@@ -42,6 +43,8 @@ Future<void> main() async {
   } catch (_) {}
   meter.applyFareMatrix(fareMatrix);
   final agreements = AgreementsProvider(appState);
+  final barkada = BarkadaProvider(appState);
+  final theme = ThemeProvider(appState);
   final historyProvider = HistoryProvider(historyService, AnalyticsService());
 
   // Kick off non-blocking init in background
@@ -68,6 +71,8 @@ Future<void> main() async {
   runApp(
     BiyaheMeterApp(
       agreements: agreements,
+      barkada: barkada,
+      theme: theme,
       fareMatrix: fareMatrix,
       meter: meter,
       history: historyProvider,
@@ -78,6 +83,8 @@ Future<void> main() async {
 
 class BiyaheMeterApp extends StatelessWidget {
   final AgreementsProvider agreements;
+  final BarkadaProvider barkada;
+  final ThemeProvider theme;
   final FareMatrixProvider fareMatrix;
   final MeterProvider meter;
   final HistoryProvider history;
@@ -86,6 +93,8 @@ class BiyaheMeterApp extends StatelessWidget {
   const BiyaheMeterApp({
     super.key,
     required this.agreements,
+    required this.barkada,
+    required this.theme,
     required this.fareMatrix,
     required this.meter,
     required this.history,
@@ -96,7 +105,8 @@ class BiyaheMeterApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider.value(value: theme),
+        ChangeNotifierProvider.value(value: barkada),
         ChangeNotifierProvider.value(value: agreements),
         ChangeNotifierProvider.value(value: fareMatrix),
         ChangeNotifierProvider.value(value: meter),
@@ -138,7 +148,8 @@ class BiyaheMeterApp extends StatelessWidget {
   }
 }
 
-/// Seamless splash -> agreements (or straight to home once accepted) gate.
+/// Splash -> agreements (or straight to home once accepted). The next screen is
+/// built behind the finished logo, then opened with a GPS-ping iris.
 class _SplashGate extends StatefulWidget {
   const _SplashGate();
 
@@ -146,8 +157,14 @@ class _SplashGate extends StatefulWidget {
   State<_SplashGate> createState() => _SplashGateState();
 }
 
-class _SplashGateState extends State<_SplashGate> {
-  bool _splashDone = false;
+class _SplashGateState extends State<_SplashGate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _iris = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  );
+  bool _appMounted = false;
+  bool _splashGone = false;
   // Read once: accepting later must not swap the agreements screen for home.
   late final bool _accepted;
 
@@ -158,39 +175,50 @@ class _SplashGateState extends State<_SplashGate> {
   }
 
   @override
+  void dispose() {
+    _iris.dispose();
+    super.dispose();
+  }
+
+  void _mountApp() {
+    if (mounted && !_appMounted) setState(() => _appMounted = true);
+  }
+
+  Future<void> _openApp() async {
+    _mountApp();
+    // Skipped early: let the new screen lay out once before it's revealed.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _iris.value = 1;
+    } else {
+      await _iris.forward();
+    }
+    if (mounted) setState(() => _splashGone = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        final isAgreements = child.key == const ValueKey('agreements');
-        if (isAgreements) {
-          return FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.985, end: 1.0).animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-              ),
-              child: child,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!_splashGone)
+          SplashScreen(
+            key: const ValueKey('splash'),
+            quick: _accepted,
+            onReady: _mountApp,
+            onFinish: _openApp,
+          ),
+        if (_appMounted)
+          IgnorePointer(
+            key: const ValueKey('app'),
+            ignoring: !_splashGone,
+            child: SplashIris(
+              animation: _iris,
+              child: _accepted ? const HomeScreen() : const AgreementsScreen(),
             ),
-          );
-        }
-        return FadeTransition(opacity: animation, child: child);
-      },
-      child: !_splashDone
-          ? SplashScreen(
-              key: const ValueKey('splash'),
-              quick: _accepted,
-              onFinish: () {
-                if (mounted) {
-                  setState(() => _splashDone = true);
-                }
-              },
-            )
-          : _accepted
-              ? const HomeScreen(key: ValueKey('home'))
-              : const AgreementsScreen(key: ValueKey('agreements')),
+          ),
+      ],
     );
   }
 }

@@ -4,9 +4,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:hive/hive.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:uuid/uuid.dart';
 import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/utils/trip_calculator.dart';
 import 'package:biyahe_meter/features/fare/fare_matrix_provider.dart';
+
+/// Why a trip couldn't start; null from startTrip/resumeTrip means it did.
+enum TripBlocker { locationOff, permissionDenied, permissionDeniedForever }
 
 class MeterProvider extends ChangeNotifier {
   // Trip state
@@ -14,20 +18,25 @@ class MeterProvider extends ChangeNotifier {
   double _distanceKm = 0.0;
   double _waitingMinutes = 0.0;
   double _currentSpeed = 0.0;
-  double _totalFare = TripCalculator.baseFare;
+  double _totalFare = FarePreset.byId(FarePresetId.regularTaxi).flagdown;
   LatLng? _currentPosition;
   LatLng? _lastPosition;
+  DateTime? _lastPositionAt; // when [_lastPosition] was set
+  DateTime? _lastFixAt; // any reliable fix, moving or not
   final List<LatLng> _routePoints = [];
   DateTime? _lastUpdateTime;
   DateTime? _tripStartedAt;
   DateTime? _tripEndedAt;
+  // One id per trip, so stopping, resuming and stopping again updates the
+  // same history entry instead of counting the fare twice.
+  String? _tripId;
   LatLng? _tripStartPosition;
   FareBreakdown? _lastBreakdown;
 
   // User-configurable values
   double _kmPerLiter = 12.0;
   double _gasPricePerLiter = 62.50;
-  double _baseFare = TripCalculator.baseFare;
+  double _baseFare = FarePreset.byId(FarePresetId.regularTaxi).flagdown;
 
   // Fare matrix coupling (set from UI / main)
   FarePreset _activePreset = FarePreset.byId(FarePresetId.regularTaxi);
@@ -50,6 +59,7 @@ class MeterProvider extends ChangeNotifier {
 
   // Getters
   bool get isRunning => _isRunning;
+  String? get tripId => _tripId;
   double get distanceKm => _distanceKm;
   double get waitingMinutes => _waitingMinutes;
   double get currentSpeed => _currentSpeed;
@@ -65,6 +75,11 @@ class MeterProvider extends ChangeNotifier {
   LatLng? get tripStartPosition => _tripStartPosition;
   FareBreakdown? get lastBreakdown => _lastBreakdown;
   FarePreset get activePreset => _activePreset;
+
+  /// What a kilometre costs right now, in pesos.
+  double get ratePerKm => _activePreset.isFuelBased
+      ? (_kmPerLiter > 0 ? _gasPricePerLiter / _kmPerLiter : 0)
+      : _activePreset.ratePerKm;
   bool get discountEnabled => _discountEnabled;
   bool get batterySaver => _batterySaver;
   bool get canResumeTrip =>
@@ -123,11 +138,13 @@ class MeterProvider extends ChangeNotifier {
 
   /// Sync fare matrix settings from [FareMatrixProvider] without owning it.
   void applyFareMatrix(FareMatrixProvider matrix) {
+    // Only a new preset resets the base fare; otherwise a custom one would be
+    // lost on every app start and every discount toggle.
+    if (_activePreset.id != matrix.activePreset.id) {
+      _baseFare = matrix.activePreset.flagdown;
+    }
     _activePreset = matrix.activePreset;
     _discountEnabled = matrix.discountEnabled;
-    if (!_activePreset.isFuelBased) {
-      _baseFare = _activePreset.flagdown;
-    }
     _recalculateFare();
     _saveSettings();
     notifyListeners();
@@ -143,16 +160,19 @@ class MeterProvider extends ChangeNotifier {
       double? num_(String k) => (settings[k] as num?)?.toDouble();
       _kmPerLiter = num_('kmPerLiter') ?? _kmPerLiter;
       _gasPricePerLiter = num_('gasPricePerLiter') ?? _gasPricePerLiter;
-      _baseFare = num_('baseFare') ?? _baseFare;
       final presetId =
           FarePresetId.values.asNameMap()[settings['presetId'] as String?];
       if (presetId != null) _activePreset = FarePreset.byId(presetId);
+      final sameRates = settings['ratesVersion'] == FarePreset.ratesVersion;
+      _baseFare =
+          (sameRates ? num_('baseFare') : null) ?? _activePreset.flagdown;
       _discountEnabled = settings['discountEnabled'] as bool? ?? false;
       _batterySaver = settings['batterySaver'] as bool? ?? true;
     }
 
     final trip = store.get(_tripKey);
     if (trip is Map && trip['isRunning'] == true) {
+      _tripId = trip['id'] as String? ?? const Uuid().v4();
       LatLng? point(String lat, String lng) => trip[lat] is num
           ? LatLng((trip[lat] as num).toDouble(), (trip[lng] as num).toDouble())
           : null;
@@ -182,6 +202,7 @@ class MeterProvider extends ChangeNotifier {
       'kmPerLiter': _kmPerLiter,
       'gasPricePerLiter': _gasPricePerLiter,
       'baseFare': _baseFare,
+      'ratesVersion': FarePreset.ratesVersion,
       'presetId': _activePreset.id.name,
       'discountEnabled': _discountEnabled,
       'batterySaver': _batterySaver,
@@ -190,6 +211,7 @@ class MeterProvider extends ChangeNotifier {
 
   void _saveTrip() {
     _store?.put(_tripKey, {
+      'id': _tripId,
       'isRunning': _isRunning,
       'distanceKm': _distanceKm,
       'waitingMinutes': _waitingMinutes,
@@ -203,55 +225,65 @@ class MeterProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> _ensurePermissions() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return false;
+  Future<TripBlocker?> _checkLocation() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return TripBlocker.locationOff;
+    }
 
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return false;
     }
-    if (permission == LocationPermission.deniedForever) return false;
-
-    return true;
+    return switch (permission) {
+      LocationPermission.denied => TripBlocker.permissionDenied,
+      LocationPermission.deniedForever => TripBlocker.permissionDeniedForever,
+      _ => null,
+    };
   }
 
-  Future<void> startTrip() async {
-    if (_isRunning) return;
+  Future<TripBlocker?> startTrip() async {
+    if (_isRunning) return null;
 
-    final hasPermission = await _ensurePermissions();
-    if (!hasPermission) return;
+    final blocker = await _checkLocation();
+    if (blocker != null) return blocker;
+    // A second tap while the permission prompt was up.
+    if (_isRunning) return null;
 
     _isRunning = true;
     _distanceKm = 0.0;
     _waitingMinutes = 0.0;
     _currentSpeed = 0.0;
-    _totalFare = _baseFare;
     _routePoints.clear();
     _lastPosition = null;
+    _lastPositionAt = null;
+    _lastFixAt = null;
+    _tripId = const Uuid().v4();
+    _recalculateFare();
     _tripStartedAt = DateTime.now();
     _tripEndedAt = null;
     _tripStartPosition = null;
     _distanceFilterMeters = 0;
-    WakelockPlus.enable();
+    WakelockPlus.enable().ignore();
     notifyListeners();
 
     await _beginTracking();
+    return null;
   }
 
-  Future<void> resumeTrip() async {
-    if (_isRunning) return;
+  Future<TripBlocker?> resumeTrip() async {
+    if (_isRunning) return null;
 
-    final hasPermission = await _ensurePermissions();
-    if (!hasPermission) return;
+    final blocker = await _checkLocation();
+    if (blocker != null) return blocker;
+    if (_isRunning) return null;
 
     _isRunning = true;
     _tripEndedAt = null;
-    WakelockPlus.enable();
+    WakelockPlus.enable().ignore();
     notifyListeners();
 
     await _beginTracking();
+    return null;
   }
 
   Future<void> _beginTracking() async {
@@ -265,8 +297,10 @@ class MeterProvider extends ChangeNotifier {
         locationSettings:
             const LocationSettings(accuracy: LocationAccuracy.high),
       );
+      if (!_isRunning) return; // stopped while waiting for the fix
       _onPositionUpdate(initialPosition);
     } catch (_) {}
+    if (!_isRunning) return;
 
     await _restartTrackingStream();
 
@@ -345,6 +379,24 @@ class MeterProvider extends ChangeNotifier {
     }
   }
 
+  /// Metres per second. Many browsers and some phones report no speed (0 or
+  /// negative) even while moving, which would bill the whole ride as waiting,
+  /// so then it's worked out from the distance covered.
+  double _speedOf(Position p) {
+    if (p.speed > 0) return p.speed;
+    final from = _lastPosition, at = _lastPositionAt;
+    if (from == null || at == null) return 0;
+    final seconds = p.timestamp.difference(at).inMilliseconds / 1000;
+    if (seconds < 1) return _currentSpeed / 3.6; // too soon to tell
+    final metres = Geolocator.distanceBetween(
+      from.latitude,
+      from.longitude,
+      p.latitude,
+      p.longitude,
+    );
+    return metres < 5 ? 0 : (metres / seconds).clamp(0.0, 40.0);
+  }
+
   void _onPositionUpdate(Position position) {
     // Keep UI location live even when accuracy is temporarily poor.
     // Distance accumulation remains guarded below.
@@ -352,29 +404,48 @@ class MeterProvider extends ChangeNotifier {
 
     _currentPosition = LatLng(position.latitude, position.longitude);
     _tripStartPosition ??= _currentPosition;
-    // Negative speed means the device couldn't measure it — treat as 0.
-    _currentSpeed = position.speed < 0
-        ? 0.0
-        : (position.speed * 3.6).clamp(0.0, 300.0); // m/s → km/h
+    _currentSpeed = (_speedOf(position) * 3.6).clamp(0.0, 300.0); // km/h
     _lastUpdateTime = DateTime.now();
-    if (isReliableFix) {
+    // Parked or stuck in traffic, GPS wanders a few metres on every fix. Adding
+    // that up would charge for kilometres nobody rode, so while the car is
+    // still, movement inside the fix's own error is ignored.
+    final drift =
+        _lastPosition != null &&
+        position.speed < 1.0 &&
+        Geolocator.distanceBetween(
+              _lastPosition!.latitude,
+              _lastPosition!.longitude,
+              position.latitude,
+              position.longitude,
+            ) <
+            position.accuracy.clamp(5.0, 35.0);
+    final counts = isReliableFix && !drift;
+    if (counts) {
       _routePoints.add(_currentPosition!);
     }
 
-    if (isReliableFix && _lastPosition != null) {
+    if (counts && _lastPosition != null) {
       final meters = Geolocator.distanceBetween(
         _lastPosition!.latitude,
         _lastPosition!.longitude,
         _currentPosition!.latitude,
         _currentPosition!.longitude,
       );
-      // Ignore GPS teleportation glitches from invalid samples.
-      if (meters.isFinite && meters > 0 && meters < 500) {
+      // Ignore GPS teleports, but keep real gaps (a tunnel, a phone that
+      // slept): a jump over 500 m counts if a car could have driven it.
+      final gapSeconds = _lastFixAt == null
+          ? 0.0
+          : position.timestamp.difference(_lastFixAt!).inMilliseconds / 1000;
+      final plausible = meters / 1000 <= 120 * gapSeconds / 3600;
+      if (meters.isFinite && meters > 0 && (meters < 500 || plausible)) {
         _distanceKm += meters / 1000.0;
       }
     }
-    if (isReliableFix) {
+    if (counts) {
       _lastPosition = _currentPosition;
+      _lastPositionAt = _lastFixAt = position.timestamp;
+    } else if (drift) {
+      _lastFixAt = position.timestamp;
     }
 
     _recalculateFare();
@@ -398,8 +469,9 @@ class MeterProvider extends ChangeNotifier {
   }
 
   void stopTrip() {
+    if (_isRunning) _tripEndedAt = DateTime.now();
     _isRunning = false;
-    _tripEndedAt = DateTime.now();
+    _currentSpeed = 0;
     _positionStream?.cancel();
     _positionStream = null;
     _waitingTimer?.cancel();
@@ -407,25 +479,27 @@ class MeterProvider extends ChangeNotifier {
     _snapshotTimer?.cancel();
     _snapshotTimer = null;
     _saveTrip();
-    WakelockPlus.disable();
+    WakelockPlus.disable().ignore();
     notifyListeners();
   }
 
+  /// Clears the finished trip. The last known location stays on the map.
   void resetTrip() {
     stopTrip();
     _distanceKm = 0.0;
     _waitingMinutes = 0.0;
     _currentSpeed = 0.0;
-    _totalFare = _baseFare;
     _routePoints.clear();
-    _currentPosition = null;
     _lastPosition = null;
-    _lastUpdateTime = null;
+    _lastPositionAt = null;
+    _lastFixAt = null;
+    _tripId = null;
     _tripStartedAt = null;
     _tripEndedAt = null;
     _tripStartPosition = null;
-    _lastBreakdown = null;
     _distanceFilterMeters = 0;
+    _recalculateFare();
+    _saveTrip();
     notifyListeners();
   }
 
@@ -434,7 +508,7 @@ class MeterProvider extends ChangeNotifier {
     _positionStream?.cancel();
     _waitingTimer?.cancel();
     _snapshotTimer?.cancel();
-    WakelockPlus.disable();
+    WakelockPlus.disable().ignore();
     super.dispose();
   }
 }

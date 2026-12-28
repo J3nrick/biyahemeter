@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,11 +14,14 @@ import 'package:biyahe_meter/core/theme/app_theme.dart';
 import 'package:biyahe_meter/core/theme/theme_provider.dart';
 import 'package:biyahe_meter/features/fare/fare_matrix_provider.dart';
 import 'package:biyahe_meter/features/history/analytics_screen.dart';
+import 'package:biyahe_meter/features/history/history_provider.dart';
 import 'package:biyahe_meter/features/map/map_widget.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
 import 'package:biyahe_meter/features/meter/widgets/glass_card.dart';
 import 'package:biyahe_meter/features/meter/widgets/premium_buttons.dart';
 import 'package:biyahe_meter/features/meter/widgets/trip_summary_sheet.dart';
+import 'package:biyahe_meter/features/split/barkada_provider.dart';
+import 'package:biyahe_meter/features/split/split_screen.dart';
 import 'package:biyahe_meter/services/map_cache_service.dart';
 import 'package:biyahe_meter/services/sos_service.dart';
 
@@ -42,11 +47,21 @@ class _HomeScreenState extends State<HomeScreen> {
       DraggableScrollableController();
 
   static const double _snapMin = 0.12;
-  static const double _snapPeek = 0.35;
   static const double _snapMid = 0.60;
   static const double _snapMax = 0.90;
 
+  /// Resting height: tall enough for the fare, the main button and the rider
+  /// picker on any phone, instead of a fixed share of the screen.
+  double _snapPeek = 0.40;
+
   bool _isCompactSheet = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final mq = MediaQuery.of(context);
+    _snapPeek = ((338 + mq.padding.bottom) / mq.size.height).clamp(0.30, 0.56);
+  }
 
   @override
   void initState() {
@@ -121,15 +136,69 @@ class _HomeScreenState extends State<HomeScreen> {
     _expandSheet(_snapPeek);
     if (meter.isRunning) {
       meter.stopTrip();
-      if (!mounted) return;
-      await showTripSummarySheet(context);
+      final next = await showTripSummarySheet(context);
+      if (next == TripNext.finish) meter.resetTrip();
+      if (next == TripNext.resume) await _resume(meter);
       return;
     }
     if (meter.canResumeTrip) {
-      await meter.resumeTrip();
+      await _resume(meter);
     } else {
-      await meter.startTrip();
+      _explain(await meter.startTrip());
     }
+  }
+
+  Future<void> _resume(MeterProvider meter) async =>
+      _explain(await meter.resumeTrip());
+
+  /// Says why the meter didn't start, with the way to fix it.
+  void _explain(TripBlocker? blocker) {
+    if (blocker == null || !mounted) return;
+    final (title, body) = switch (blocker) {
+      TripBlocker.locationOff => (
+        'Turn on location',
+        'Biyahe Meter measures your trip with GPS, and location is off on '
+            'this phone.',
+      ),
+      TripBlocker.permissionDenied => (
+        'Allow location to start',
+        'The fare comes from the distance you ride. Your location stays on '
+            'this phone.',
+      ),
+      TripBlocker.permissionDeniedForever => (
+        'Location is blocked',
+        kIsWeb
+            ? 'Allow location for this site in your browser’s settings, then '
+                  'start the trip again.'
+            : 'Allow location for Biyahe Meter in Settings, then start the '
+                  'trip again.',
+      ),
+    };
+    final canOpenSettings =
+        !kIsWeb && blocker != TripBlocker.permissionDenied;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog.adaptive(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(canOpenSettings ? 'Not now' : 'OK'),
+          ),
+          if (canOpenSettings)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                blocker == TripBlocker.locationOff
+                    ? Geolocator.openLocationSettings()
+                    : Geolocator.openAppSettings();
+              },
+              child: const Text('Open settings'),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openSettingsSheet(MeterProvider meter) async {
@@ -238,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _TopStatusBar(meter: meter),
             NotificationListener<DraggableScrollableNotification>(
               onNotification: (notification) {
-                final isCompact = notification.extent < 0.42;
+                final isCompact = notification.extent < _snapPeek + 0.07;
                 if (isCompact != _isCompactSheet) {
                   setState(() => _isCompactSheet = isCompact);
                 }
@@ -251,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxChildSize: _snapMax,
                 snap: true,
                 shouldCloseOnMinExtent: false,
-                snapSizes: const [_snapPeek, _snapMid],
+                snapSizes: [_snapPeek, if (_snapMid > _snapPeek) _snapMid],
                 builder: (context, scrollController) {
                   return _DashboardSheet(
                     scrollController: scrollController,
@@ -505,13 +574,15 @@ class _DashboardSheet extends StatelessWidget {
               _FareHeroCard(meter: meter, compact: isNarrow || isCompact),
               if (isCompact) ...[
                 const SizedBox(height: 12),
-                _CompactMetricsRow(meter: meter),
-                const SizedBox(height: 12),
                 TripActionButton(
                   kind: _tripActionKind(meter),
                   compact: true,
                   onPressed: onPrimaryAction,
                 ),
+                const SizedBox(height: 10),
+                _UnderAction(meter: meter),
+                const SizedBox(height: 10),
+                _CompactMetricsRow(meter: meter),
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
@@ -532,6 +603,8 @@ class _DashboardSheet extends StatelessWidget {
                   compact: isNarrow,
                   onPressed: onPrimaryAction,
                 ),
+                const SizedBox(height: 10),
+                _UnderAction(meter: meter),
                 const SizedBox(height: 12),
                 PremiumSurfaceButton(
                   icon: CupertinoIcons.slider_horizontal_3,
@@ -544,6 +617,116 @@ class _DashboardSheet extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Under the main button: who's riding, or, once a trip is stopped, what to do
+/// with it.
+class _UnderAction extends StatelessWidget {
+  final MeterProvider meter;
+
+  const _UnderAction({required this.meter});
+
+  @override
+  Widget build(BuildContext context) {
+    final history = context.watch<HistoryProvider>();
+    final trip = history.trips.where((t) => t.id == meter.tripId).firstOrNull;
+    if (!meter.canResumeTrip) return const _RiderPicker();
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: trip == null
+                ? null
+                : () => SplitScreen.open(context, trip),
+            icon: const Icon(CupertinoIcons.person_2_fill, size: 18),
+            label: const Text('Split fare'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: meter.resetTrip,
+            icon: const Icon(CupertinoIcons.add, size: 18),
+            label: const Text('New trip'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Solo or barkada. With a group, the fare card shows each person's share live.
+class _RiderPicker extends StatelessWidget {
+  const _RiderPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final barkada = context.watch<BarkadaProvider>();
+    Widget label(String s, IconData icon, bool on) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: on ? theme.colorScheme.primary : AppTheme.mutedOf(context),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            s,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: on ? null : AppTheme.mutedOf(context),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          child: CupertinoSlidingSegmentedControl<bool>(
+            groupValue: barkada.riding,
+            backgroundColor: theme.colorScheme.onSurface.withValues(
+              alpha: 0.07,
+            ),
+            thumbColor: theme.colorScheme.surfaceContainerHighest,
+            padding: const EdgeInsets.all(3),
+            children: {
+              false: label('Solo', CupertinoIcons.person_fill, !barkada.riding),
+              true: label(
+                'Barkada',
+                CupertinoIcons.person_3_fill,
+                barkada.riding,
+              ),
+            },
+            onValueChanged: (v) => barkada.setRiding(v ?? false),
+          ),
+        ),
+        AnimatedSize(
+          duration: AppTheme.motion(context, const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+          child: barkada.riding
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 10),
+                  child: RiderStepper(
+                    count: barkada.count,
+                    onChanged: barkada.setCount,
+                  ),
+                )
+              : const SizedBox(height: 44),
+        ),
+      ],
     );
   }
 }
@@ -581,7 +764,7 @@ class _HeaderRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Premium trip control',
+                  'Know your fare before you pay',
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
               ],
@@ -698,9 +881,7 @@ class _FareHeroCard extends StatelessWidget {
           : 'Updated ${diff.inMinutes}m ago';
     }
 
-    final rate = meter.kmPerLiter > 0
-        ? meter.gasPricePerLiter / meter.kmPerLiter
-        : 0.0;
+    final barkada = context.watch<BarkadaProvider>();
 
     return Semantics(
       label: 'Estimated fare ${meter.totalFare.toStringAsFixed(2)} pesos',
@@ -757,10 +938,17 @@ class _FareHeroCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    updateText,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white54,
-                      fontStyle: FontStyle.italic,
+                    barkada.riding
+                        ? (meter.activePreset.perPassenger
+                              ? '₱${(meter.totalFare * barkada.count).toStringAsFixed(2)} for all ${barkada.count}'
+                              : '₱${(meter.totalFare / barkada.count).toStringAsFixed(2)} each for ${barkada.count}')
+                        : updateText,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: barkada.riding
+                          ? const Color(0xFF41D1FF)
+                          : Colors.white60,
+                      letterSpacing: 0,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -778,7 +966,7 @@ class _FareHeroCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   _FareDetail(
                     label: 'Rate',
-                    value: '₱${rate.toStringAsFixed(2)}/km',
+                    value: '₱${meter.ratePerKm.toStringAsFixed(2)}/km',
                   ),
                   const SizedBox(height: 8),
                   _FareDetail(
@@ -934,7 +1122,7 @@ class _CompactMetricsRow extends StatelessWidget {
       children: [
         chip('km', meter.distanceKm.toStringAsFixed(2)),
         const SizedBox(width: 8),
-        chip('min', meter.waitingMinutes.toStringAsFixed(1)),
+        chip('min waiting', meter.waitingMinutes.toStringAsFixed(1)),
         const SizedBox(width: 8),
         chip('km/h', meter.currentSpeed.toStringAsFixed(0)),
       ],
@@ -967,9 +1155,9 @@ class _MetricsGrid extends StatelessWidget {
           ),
           MetricCard(
             icon: CupertinoIcons.clock_fill,
-            label: 'Time',
+            label: 'Waiting',
             value: meter.waitingMinutes.toStringAsFixed(1),
-            unit: 'waiting min',
+            unit: 'minutes in traffic',
             accent: primary,
           ),
           MetricCard(
@@ -1105,7 +1293,7 @@ class _SettingsBottomSheet extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Grouped trip configuration',
+                        'Fare, display, and safety',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: muted,
                         ),
@@ -1126,7 +1314,7 @@ class _SettingsBottomSheet extends StatelessWidget {
             const SizedBox(height: 16),
             _SettingsGroup(
               title: 'Fare matrix',
-              description: 'Quick-switch presets recalculate fare instantly',
+              description: 'Pick your ride to use its fare',
               child: Consumer2<FareMatrixProvider, MeterProvider>(
                 builder: (context, matrix, liveMeter, _) {
                   return Column(
@@ -1168,7 +1356,8 @@ class _SettingsBottomSheet extends StatelessWidget {
                       ),
                       if (!matrix.activePreset.isFuelBased)
                         Text(
-                          '₱${matrix.activePreset.flagdown.toStringAsFixed(0)} flagdown · '
+                          '₱${matrix.activePreset.flagdown.toStringAsFixed(0)} flagdown'
+                          '${matrix.activePreset.includedKm > 0 ? ' (first ${matrix.activePreset.includedKm.toStringAsFixed(0)} km)' : ''} · '
                           '₱${matrix.activePreset.ratePerKm.toStringAsFixed(2)}/km · '
                           '₱${matrix.activePreset.waitingPerMinute.toStringAsFixed(2)}/min',
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -1179,8 +1368,8 @@ class _SettingsBottomSheet extends StatelessWidget {
                       // source and a non-affiliation notice.
                       const SizedBox(height: 6),
                       Text(
-                        'Estimates based on publicly announced LTFRB fare '
-                        'rates. Biyahe Meter is not affiliated with or '
+                        'Estimates based on LTFRB fare rates announced for '
+                        '${FarePreset.ratesAsOf}. Biyahe Meter is not affiliated with or '
                         'endorsed by the LTFRB, and is not a substitute '
                         'for a sealed taximeter.',
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -1241,7 +1430,7 @@ class _SettingsBottomSheet extends StatelessWidget {
             const SizedBox(height: 14),
             _SettingsGroup(
               title: 'Appearance',
-              description: 'Adaptive light and dark theme',
+              description: 'Light or dark',
               child: SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: Icon(
@@ -1312,8 +1501,8 @@ class _SettingsBottomSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SettingsGroup(
-              title: 'Safety & insights',
-              description: 'Trip sharing, emergency call, and insights',
+              title: 'Safety & history',
+              description: 'Emergency call, trip sharing, past trips',
               child: Column(
                 children: [
                   ListTile(
@@ -1360,9 +1549,9 @@ class _SettingsBottomSheet extends StatelessWidget {
                       CupertinoIcons.chart_bar_alt_fill,
                       color: theme.colorScheme.primary,
                     ),
-                    title: const Text('Driver Insights'),
+                    title: const Text('Trip history'),
                     subtitle: const Text(
-                      'Earnings, fuel spend, trip logs, CSV export',
+                      'Past trips, splits, totals, CSV export',
                     ),
                     trailing: const Icon(CupertinoIcons.chevron_right),
                     onTap: () {
