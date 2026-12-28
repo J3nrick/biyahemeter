@@ -84,7 +84,7 @@ class FarePreset {
       id: FarePresetId.tnvsSuv,
       name: 'TNVS SUV / AUV',
       sign: 'TNVS SUV',
-      description: 'Ride-hailing 6-seater, before surge',
+      description: '6 seats, before surge',
       flagdown: 75.0,
       ratePerKm: 18.0,
       waitingPerMinute: 2.0,
