@@ -154,7 +154,6 @@ class _SplitScreenState extends State<SplitScreen> {
                 Padding(
                   padding: pad,
                   child: Group(
-                    indent: 66,
                     children: [
                       for (var i = 0; i < _split.riders.length; i++)
                         _RiderRow(
@@ -633,10 +632,8 @@ class _RiderRowState extends State<_RiderRow> {
                 ),
               ],
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 50),
-            child: Wrap(
-            spacing: 16,
+          Wrap(
+            spacing: 18,
             children: [
               _Tick(
                 label: 'Paid driver',
@@ -660,7 +657,6 @@ class _RiderRowState extends State<_RiderRow> {
                   ),
                 ),
             ],
-            ),
           ),
         ],
       ),

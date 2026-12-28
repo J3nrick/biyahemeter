@@ -53,8 +53,7 @@ class _PanelPainter extends CustomPainter {
       0, 0, 1, 0, //
       size.width * 0.16, size.height * 1.12, 0, 1, //
     ]);
-    canvas
-      ..drawRRect(
+    canvas.drawRRect(
         shape,
         Paint()
           ..shader = ui.Gradient.radial(
@@ -65,19 +64,20 @@ class _PanelPainter extends CustomPainter {
             TileMode.clamp,
             squash,
           ),
-      )
-      // A hair of light along the top edge.
-      ..drawRRect(
-        shape.deflate(0.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..shader = ui.Gradient.linear(
-            Offset.zero,
-            Offset(0, size.height),
-            const [Color(0x2EFFFFFF), Color(0x0DFFFFFF)],
-          ),
       );
+    if (radius == 0) return;
+    // A hair of light along the top edge.
+    canvas.drawRRect(
+      shape.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          const [Color(0x2EFFFFFF), Color(0x0DFFFFFF)],
+        ),
+    );
   }
 
   @override

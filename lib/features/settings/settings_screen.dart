@@ -147,9 +147,9 @@ class SettingsScreen extends StatelessWidget {
           Segments<ThemeMode>(
             onPage: true,
             options: const {
-              ThemeMode.system: 'Same as phone',
-              ThemeMode.light: 'Day',
-              ThemeMode.dark: 'Night',
+              ThemeMode.system: 'Automatic',
+              ThemeMode.light: 'Light',
+              ThemeMode.dark: 'Dark',
             },
             value: theme.mode,
             onChanged: theme.setMode,

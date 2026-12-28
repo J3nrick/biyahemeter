@@ -20,8 +20,11 @@ Future<void> pickRide(BuildContext context) => showModalBottomSheet<void>(
     initialChildSize: 0.94,
     maxChildSize: 0.94,
     minChildSize: 0.5,
-    builder: (ctx, scroll) =>
-        RideList(controller: scroll, onPicked: () => Navigator.pop(ctx)),
+    builder: (ctx, scroll) => RideList(
+      inSheet: true,
+      controller: scroll,
+      onPicked: () => Navigator.pop(ctx),
+    ),
   ),
 );
 
@@ -30,7 +33,16 @@ class RideList extends StatelessWidget {
   final ScrollController? controller;
   final VoidCallback onPicked;
 
-  const RideList({super.key, required this.onPicked, this.controller});
+
+  /// In a bottom sheet rather than a page of its own.
+  final bool inSheet;
+
+  const RideList({
+    super.key,
+    required this.onPicked,
+    this.controller,
+    this.inSheet = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -49,8 +61,8 @@ class RideList extends StatelessWidget {
         ),
         Group(
           indent: 80,
-          // At night the sheet itself is the card, so the list is a step up.
-          onCard: AppTheme.isDark(context),
+          // At night a sheet is card-coloured itself, so the list steps up.
+          onCard: inSheet && AppTheme.isDark(context),
           children: [
             for (final p in FarePreset.presets)
               _RideRow(
@@ -176,7 +188,9 @@ class RatesNotice extends StatelessWidget {
       children: [
         Text(
           'Estimates based on LTFRB fares announced for '
-          '${FarePreset.ratesAsOf}. Biyahe Meter is not affiliated with or '
+          '${FarePreset.ratesAsOf}. TNVS fares leave out surge and pick-up '
+          'fees, and tricycle fares differ by town: change them in Settings. '
+          'Biyahe Meter is not affiliated with or '
           'endorsed by the LTFRB, and is not a substitute for a sealed '
           'taximeter.',
           style: text.bodySmall,

@@ -134,25 +134,28 @@ class _RidePainter extends CustomPainter {
 
   static final _cache = <FarePresetId, Path>{};
 
-  /// Body with the windows and wheel arches cut out, then the wheels.
+  /// Body with the wheel arches cut out, then windows and wheels. Even-odd, so
+  /// a shape inside the body is a hole and one outside it is solid.
   static Path _pathOf(FarePresetId ride) => _cache.putIfAbsent(ride, () {
     final art = _art[ride]!;
-    final holes = Path();
+    var p = LogoPaths.parse(art.body);
+    if (art.wheels.isNotEmpty) {
+      final arches = Path();
+      for (final w in art.wheels) {
+        arches.addOval(Rect.fromCircle(center: w, radius: 6.6));
+      }
+      p = Path.combine(PathOperation.difference, p, arches);
+    }
+    final all = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addPath(p, Offset.zero);
     for (final g in art.glass) {
-      holes.addPath(LogoPaths.parse(g), Offset.zero);
+      all.addPath(LogoPaths.parse(g), Offset.zero);
     }
     for (final w in art.wheels) {
-      holes.addOval(Rect.fromCircle(center: w, radius: 6.6));
+      all.addOval(Rect.fromCircle(center: w, radius: 4.7));
     }
-    final p = Path.combine(
-      PathOperation.difference,
-      LogoPaths.parse(art.body),
-      holes,
-    );
-    for (final w in art.wheels) {
-      p.addOval(Rect.fromCircle(center: w, radius: 4.7));
-    }
-    return p;
+    return all;
   });
 
   @override

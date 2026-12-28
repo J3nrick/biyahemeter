@@ -16,19 +16,20 @@ import 'package:biyahe_meter/services/map_cache_service.dart';
 abstract final class _MapTone {
   static const _r = 0.2126, _g = 0.7152, _b = 0.0722;
 
-  /// Keeps a quarter of the colour, so parks and water still tell apart.
+  /// Lighter and softer, with a fifth of the colour left so parks and water
+  /// still tell apart.
   static const day = ColorFilter.matrix([
-    _r * .72 + .24, _g * .72, _b * .72, 0, 5, //
-    _r * .72, _g * .72 + .24, _b * .72, 0, 9, //
-    _r * .72, _g * .72, _b * .72 + .24, 0, 15, //
+    _r * .52 + .22, _g * .52, _b * .52, 0, 64, //
+    _r * .52, _g * .52 + .22, _b * .52, 0, 67, //
+    _r * .52, _g * .52, _b * .52 + .22, 0, 72, //
     0, 0, 0, 1, 0,
   ]);
 
   /// Light areas go dark and dark lettering goes light; water leans blue.
   static const night = ColorFilter.matrix([
-    -_r * .74 + .20, -_g * .74, -_b * .74 - .20, 0, 202, //
-    -_r * .74, -_g * .74, -_b * .74, 0, 207, //
-    -_r * .74 - .12, -_g * .74, -_b * .74 + .12, 0, 219, //
+    -_r * .56, -_g * .56, -_b * .56, 0, 153, //
+    -_r * .56, -_g * .56, -_b * .56, 0, 159, //
+    -_r * .56 - .12, -_g * .56, -_b * .56 + .12, 0, 174, //
     0, 0, 0, 1, 0,
   ]);
 }
@@ -209,8 +210,8 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
               minZoom: 3.0,
               maxZoom: 19.0,
               backgroundColor: isDark
-                  ? const Color(0xFF191D29)
-                  : const Color(0xFFEBEEF3),
+                  ? const Color(0xFF141A27)
+                  : const Color(0xFFF1F3F6),
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),

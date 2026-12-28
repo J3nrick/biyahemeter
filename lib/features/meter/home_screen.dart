@@ -152,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final grow = (scaler.scale(16) / 16 - 1).clamp(0.0, 0.3);
     final compact = mq.size.height < 700;
     final peekHeight =
-        (compact ? 376 : 404) + 150 * grow + math.max(mq.padding.bottom, 8);
+        (compact ? 352 : 384) + 150 * grow + math.max(mq.padding.bottom, 8);
     final peek = (peekHeight / mq.size.height).clamp(0.30, 0.80);
     if (_rest.single != peek) _rest = [peek];
 
