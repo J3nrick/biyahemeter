@@ -111,8 +111,13 @@ Free. Availability: Philippines at least; the rates only make sense there.
 
 ## Screenshots
 
-6.9-inch iPhone, 1320 x 2868. App Store Connect scales these down for every
-other iPhone, and the app is iPhone-only, so no iPad set is needed.
+[app-store-screenshots/](app-store-screenshots/), in order, 1320 x 2868 (6.9-inch
+iPhone). App Store Connect scales these down for every other iPhone, and the app
+is iPhone-only, so no iPad set is needed.
+
+They show the real app at iPhone size with a simulated trip, taken from the web
+build. If anything on screen changes, or a screen looks different on your
+iPhone, replace them with captures from the TestFlight build.
 
 ## Before pressing Submit
 

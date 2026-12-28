@@ -42,6 +42,8 @@ abstract final class AppTheme {
     fontFamily: 'Saira Stencil One',
     fontSize: size,
     height: 1,
+    // Centres the capitals in their line, in painters as well as widgets.
+    leadingDistribution: TextLeadingDistribution.even,
     color: color,
   );
 

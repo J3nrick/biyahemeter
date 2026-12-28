@@ -225,6 +225,7 @@ class PunchPainter extends CustomPainter {
             fontWeight: FontWeight.w600,
             fontSize: first + i + 1 >= 100 ? 11 : 13,
             height: 1,
+            leadingDistribution: TextLeadingDistribution.even,
             color: ink,
           ),
         ),

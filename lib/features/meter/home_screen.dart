@@ -233,9 +233,13 @@ class _TopRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Flexible(child: RideSign(stock: stock)),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: RideSign(stock: stock),
+          ),
+        ),
         const SizedBox(width: 12),
-        const Spacer(),
         SquareKey(
           icon: CupertinoIcons.tickets,
           tooltip: 'Past trips',
