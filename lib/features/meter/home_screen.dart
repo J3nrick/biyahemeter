@@ -582,7 +582,9 @@ class _Facts extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: child,
     );
-    return IntrinsicHeight(
+    return SizedBox(
+      // Fixed, so starting a trip doesn't nudge the buttons.
+      height: MediaQuery.textScalerOf(context).scale(41) + 1,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -196,7 +196,10 @@ class RatesNotice extends StatelessWidget {
           style: text.bodySmall,
         ),
         TextButton.icon(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            overlayColor: Colors.transparent,
+          ),
           icon: const Icon(CupertinoIcons.arrow_up_right_square, size: 18),
           label: const Text('Check official rates at ltfrb.gov.ph'),
           onPressed: () => launchUrl(

@@ -16,12 +16,12 @@ import 'package:biyahe_meter/services/map_cache_service.dart';
 abstract final class _MapTone {
   static const _r = 0.2126, _g = 0.7152, _b = 0.0722;
 
-  /// Lighter and softer, with a fifth of the colour left so parks and water
+  /// Lighter and softer, with a little of the colour left so parks and water
   /// still tell apart.
   static const day = ColorFilter.matrix([
-    _r * .52 + .22, _g * .52, _b * .52, 0, 64, //
-    _r * .52, _g * .52 + .22, _b * .52, 0, 67, //
-    _r * .52, _g * .52, _b * .52 + .22, 0, 72, //
+    _r * .56 + .16, _g * .56, _b * .56, 0, 70, //
+    _r * .56, _g * .56 + .16, _b * .56, 0, 73, //
+    _r * .56, _g * .56, _b * .56 + .16, 0, 78, //
     0, 0, 0, 1, 0,
   ]);
 
