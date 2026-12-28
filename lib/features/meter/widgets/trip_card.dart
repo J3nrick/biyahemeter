@@ -112,17 +112,22 @@ class TripCard extends StatelessWidget {
                 child: Row(
                   children: [
                     const BrandMark(height: 34, color: ink),
-                    const Spacer(),
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          DateFormat('MMM d, h:mm a').format(trip.endedAt),
-                          style: small,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              DateFormat('MMM d, h:mm a').format(trip.endedAt),
+                              style: small,
+                            ),
+                            const Text('Estimate, not a receipt', style: small),
+                          ],
                         ),
-                        const Text('Estimate, not a receipt', style: small),
-                      ],
+                      ),
                     ),
                   ],
                 ),
