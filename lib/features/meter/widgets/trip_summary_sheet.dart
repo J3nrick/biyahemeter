@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
+import 'package:biyahe_meter/core/theme/app_theme.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/utils/trip_calculator.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
@@ -78,7 +79,8 @@ Future<TripNext> showTripSummarySheet(BuildContext context) async {
       bottom: (ctx) => Row(
         children: [
           Expanded(
-            child: LineButton(
+            child: SoftButton(
+              onPage: true,
               label: 'Keep riding',
               onPressed: () => Navigator.pop(ctx, TripNext.resume),
             ),
@@ -108,7 +110,8 @@ Future<void> showPastTrip(BuildContext context, TripRecord trip) {
       bottom: (ctx) => Row(
         children: [
           Expanded(
-            child: LineButton(
+            child: SoftButton(
+              onPage: true,
               label: 'Delete trip',
               onPressed: () async {
                 final ok = await confirm(
@@ -162,14 +165,14 @@ class TripSheet extends StatefulWidget {
 }
 
 class _TripSheetState extends State<TripSheet> {
-  final _ticket = GlobalKey();
+  final _card = GlobalKey();
 
   TripRecord get trip => widget.trip;
 
   Future<void> _sharePicture(ReceiptService receipt) async {
     try {
       final boundary =
-          _ticket.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
@@ -187,32 +190,46 @@ class _TripSheetState extends State<TripSheet> {
       constraints: const BoxConstraints(maxWidth: 520),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Share as', style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              ActionRow(
-                icon: CupertinoIcons.photo,
-                label: 'Picture',
-                note: 'This ticket. No map or coordinates on it',
-                onTap: () => Navigator.pop(ctx, () => _sharePicture(receipt)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+                child: Text(
+                  'Share as',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
               ),
-              ActionRow(
-                icon: CupertinoIcons.doc_text,
-                label: 'PDF',
-                note: 'For records and reimbursement',
-                onTap: () => Navigator.pop(ctx, () => receipt.sharePdf(trip)),
-              ),
-              ActionRow(
-                icon: CupertinoIcons.chat_bubble,
-                label: 'Message',
-                note: 'Includes a link to the route on Google Maps',
-                last: true,
-                onTap: () =>
-                    Navigator.pop(ctx, () => receipt.shareSummaryText(trip)),
+              Group(
+                indent: ActionRow.indent,
+                onCard: AppTheme.isDark(ctx),
+                children: [
+                  ActionRow(
+                    icon: CupertinoIcons.photo,
+                    label: 'Picture',
+                    note: 'This card. No map or coordinates on it',
+                    onTap: () =>
+                        Navigator.pop(ctx, () => _sharePicture(receipt)),
+                  ),
+                  ActionRow(
+                    icon: CupertinoIcons.doc_text,
+                    label: 'PDF',
+                    note: 'For records and reimbursement',
+                    onTap: () =>
+                        Navigator.pop(ctx, () => receipt.sharePdf(trip)),
+                  ),
+                  ActionRow(
+                    icon: CupertinoIcons.chat_bubble,
+                    label: 'Message',
+                    note: 'Includes a link to the route on Google Maps',
+                    onTap: () => Navigator.pop(
+                      ctx,
+                      () => receipt.shareSummaryText(trip),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -240,17 +257,18 @@ class _TripSheetState extends State<TripSheet> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
               RepaintBoundary(
-                key: _ticket,
+                key: _card,
                 child: TripCard(trip: trip, route: widget.route),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                    child: LineButton(
+                    child: SoftButton(
+              onPage: true,
                       label: splitLabel,
                       icon: CupertinoIcons.person_2,
                       onPressed: split,
@@ -258,7 +276,8 @@ class _TripSheetState extends State<TripSheet> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: LineButton(
+                    child: SoftButton(
+              onPage: true,
                       label: 'Share',
                       icon: CupertinoIcons.share,
                       onPressed: _share,
@@ -266,23 +285,28 @@ class _TripSheetState extends State<TripSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              LedgerRow('Starting fare', money(trip.baseFare)),
-              LedgerRow('Distance', money(trip.distanceFare)),
-              if (trip.waitingFare > 0)
-                LedgerRow('Waiting', money(trip.waitingFare)),
-              if (discounted)
-                LedgerRow(
-                  '${trip.discountPercent.toStringAsFixed(0)}% off',
-                  '−${money(trip.discountAmount)}',
-                ),
+              Group(
+                title: 'How it adds up',
+                onCard: AppTheme.isDark(context),
+                children: [
+                  LedgerRow('Starting fare', money(trip.baseFare)),
+                  LedgerRow('Distance', money(trip.distanceFare)),
+                  if (trip.waitingFare > 0)
+                    LedgerRow('Waiting', money(trip.waitingFare)),
+                  if (discounted)
+                    LedgerRow(
+                      '${trip.discountPercent.toStringAsFixed(0)}% off',
+                      '−${money(trip.discountAmount)}',
+                    ),
+                ],
+              ),
             ],
           ),
         ),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
             child: widget.bottom(context),
           ),
         ),

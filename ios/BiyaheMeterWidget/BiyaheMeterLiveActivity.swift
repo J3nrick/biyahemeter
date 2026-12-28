@@ -21,29 +21,13 @@ extension LiveActivitiesAppAttributes {
 // Same value as TripLiveService.appGroupId in lib/services/trip_live_service.dart.
 private let sharedDefaults = UserDefaults(suiteName: "group.ph.biyahemeter.app")
 
-// The app's ticket: bottle-green ink on the ride's paper (lib/core/theme/stock.dart).
-private let bottle = Color(red: 0x0F / 255, green: 0x3D / 255, blue: 0x34 / 255)
-private let taxiPaper = Color(red: 0xF6 / 255, green: 0xD8 / 255, blue: 0x60 / 255)
+// The app's fare panel: navy with the logo's cyan (lib/core/theme/app_theme.dart).
+private let navy = Color(red: 0x0A / 255, green: 0x1A / 255, blue: 0x3D / 255)
+private let roadCyan = Color(red: 0x41 / 255, green: 0xD1 / 255, blue: 0xFF / 255)
 
-private extension Color {
-  /// "F6D860" as sent by TripLiveService; the taxi's yellow if it's missing.
-  init(paper hex: String) {
-    guard hex.count == 6, let v = UInt32(hex, radix: 16) else {
-      self = taxiPaper
-      return
-    }
-    self.init(
-      red: Double((v >> 16) & 0xFF) / 255,
-      green: Double((v >> 8) & 0xFF) / 255,
-      blue: Double(v & 0xFF) / 255
-    )
-  }
-}
-
-/// Values written by TripLiveService (keys: fare, distance, elapsed, waiting, preset, paper).
+/// Values written by TripLiveService (keys: fare, distance, elapsed, waiting, preset).
 private struct Trip {
   let fare, distance, elapsed, waiting, preset: String
-  let paper: Color
 
   init(_ attributes: LiveActivitiesAppAttributes) {
     func value(_ key: String) -> String {
@@ -54,7 +38,6 @@ private struct Trip {
     elapsed = value("elapsed")
     waiting = value("waiting")
     preset = value("preset")
-    paper = Color(paper: value("paper"))
   }
 
   var details: String {
@@ -70,17 +53,16 @@ private struct Trip {
 struct BiyaheMeterLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LiveActivitiesAppAttributes.self) { context in
-      let trip = Trip(context.attributes)
-      LockScreenTripView(trip: trip)
-        .activityBackgroundTint(trip.paper)
-        .activitySystemActionForegroundColor(bottle)
+      LockScreenTripView(trip: Trip(context.attributes))
+        .activityBackgroundTint(navy)
+        .activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
       let trip = Trip(context.attributes)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           Label(trip.preset, systemImage: "car.fill")
             .font(.caption.weight(.semibold))
-            .foregroundStyle(trip.paper)
+            .foregroundStyle(roadCyan)
         }
         DynamicIslandExpandedRegion(.trailing) {
           Text(trip.fare)
@@ -94,7 +76,7 @@ struct BiyaheMeterLiveActivity: Widget {
         }
       } compactLeading: {
         Image(systemName: "car.fill")
-          .foregroundStyle(trip.paper)
+          .foregroundStyle(roadCyan)
           .accessibilityHidden(true)
       } compactTrailing: {
         Text(trip.fare)
@@ -102,7 +84,7 @@ struct BiyaheMeterLiveActivity: Widget {
           .accessibilityLabel("Fare \(trip.spokenFare)")
       } minimal: {
         Image(systemName: "car.fill")
-          .foregroundStyle(trip.paper)
+          .foregroundStyle(roadCyan)
           .accessibilityLabel("Trip in progress")
       }
     }
@@ -115,10 +97,11 @@ private struct LockScreenTripView: View {
   var body: some View {
     HStack(alignment: .center, spacing: 14) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(trip.preset.isEmpty ? "Trip in progress" : trip.preset)
+        Label(trip.preset.isEmpty ? "Trip in progress" : trip.preset, systemImage: "car.fill")
           .font(.subheadline.weight(.semibold))
+          .foregroundStyle(roadCyan)
         Text(trip.fare)
-          .font(.system(size: 40, weight: .heavy).monospacedDigit())
+          .font(.system(size: 40, weight: .semibold).monospacedDigit())
           .minimumScaleFactor(0.6)
           .lineLimit(1)
           .accessibilityLabel("Fare \(trip.spokenFare)")
@@ -129,9 +112,10 @@ private struct LockScreenTripView: View {
           Text($0)
         }
       }
-      .font(.subheadline.weight(.medium).monospacedDigit())
+      .font(.subheadline.monospacedDigit())
+      .foregroundStyle(.white.opacity(0.78))
     }
-    .foregroundStyle(bottle)
+    .foregroundStyle(.white)
     .padding(16)
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -6,42 +7,37 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
 import 'package:biyahe_meter/services/map_cache_service.dart';
 
-/// OpenStreetMap's own colours fight with the ticket, so the tiles are printed
-/// in one ink: mostly grey by day, dark green at night. Works on the same
-/// tiles, on the phone.
-abstract final class _MapInk {
+/// OpenStreetMap's own colours are loud, so the tiles are quieted on the phone:
+/// cool light greys by day, charcoal navy at night. The route keeps the blue.
+abstract final class _MapTone {
   static const _r = 0.2126, _g = 0.7152, _b = 0.0722;
 
-  /// Keeps a fifth of the colour, so parks and water still tell apart.
+  /// Keeps a quarter of the colour, so parks and water still tell apart.
   static const day = ColorFilter.matrix([
-    _r * .78 + .20, _g * .78, _b * .78, 0, 6, //
-    _r * .78, _g * .78 + .20, _b * .78, 0, 9, //
-    _r * .78, _g * .78, _b * .78 + .20, 0, 6, //
+    _r * .72 + .24, _g * .72, _b * .72, 0, 5, //
+    _r * .72, _g * .72 + .24, _b * .72, 0, 9, //
+    _r * .72, _g * .72, _b * .72 + .24, 0, 15, //
     0, 0, 0, 1, 0,
   ]);
 
-  /// Light areas go dark and dark lettering goes light.
+  /// Light areas go dark and dark lettering goes light; water leans blue.
   static const night = ColorFilter.matrix([
-    -_r * .92, -_g * .92, -_b * .92, 0, 238, //
-    -_r * .86, -_g * .86, -_b * .86, 0, 252, //
-    -_r * .87, -_g * .87, -_b * .87, 0, 246, //
+    -_r * .74 + .20, -_g * .74, -_b * .74 - .20, 0, 202, //
+    -_r * .74, -_g * .74, -_b * .74, 0, 207, //
+    -_r * .74 - .12, -_g * .74, -_b * .74 + .12, 0, 219, //
     0, 0, 0, 1, 0,
   ]);
 }
 
 class MapWidget extends StatefulWidget {
-  /// Height of whatever covers the bottom of the map (the fare ticket).
+  /// Height of whatever covers the bottom of the map (the fare sheet).
   final double bottomInset;
 
-  /// The ticket's colours, shared by the map's own button.
-  final Print colors;
-
-  const MapWidget({super.key, required this.bottomInset, required this.colors});
+  const MapWidget({super.key, required this.bottomInset});
 
   @override
   State<MapWidget> createState() => _MapWidgetState();
@@ -198,8 +194,8 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
     final markerPosition = meter.currentPosition ?? _initialPosition;
     final initialCenter =
         _initialPosition ?? meter.currentPosition ?? _defaultCenter;
-    final ink = isDark ? widget.colors.ink : Print.bottle;
-    final casing = isDark ? const Color(0xFF0A2822) : Colors.white;
+    final blue = isDark ? AppTheme.road : const Color(0xFF1F6FD6);
+    final casing = isDark ? AppTheme.navy : Colors.white;
 
     return Stack(
       fit: StackFit.expand,
@@ -213,8 +209,8 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
               minZoom: 3.0,
               maxZoom: 19.0,
               backgroundColor: isDark
-                  ? const Color(0xFF123128)
-                  : const Color(0xFFE9EDE9),
+                  ? const Color(0xFF191D29)
+                  : const Color(0xFFEBEEF3),
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
@@ -230,7 +226,7 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
               // https://operations.osmfoundation.org/policies/tiles/ — move to
               // Apple Maps (planned) or a keyed provider before heavy traffic.
               ColorFiltered(
-                colorFilter: isDark ? _MapInk.night : _MapInk.day,
+                colorFilter: isDark ? _MapTone.night : _MapTone.day,
                 child: TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'ph.biyahemeter.app',
@@ -246,8 +242,13 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                   polylines: [
                     Polyline(
                       points: meter.routePoints,
-                      strokeWidth: 7,
-                      color: ink,
+                      strokeWidth: 6,
+                      gradientColors: [
+                        isDark
+                            ? const Color(0xFF2E63BE)
+                            : AppTheme.accentOf(context),
+                        isDark ? AppTheme.cyan : AppTheme.road,
+                      ],
                       borderStrokeWidth: 3,
                       borderColor: casing,
                     ),
@@ -266,7 +267,12 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                         decoration: BoxDecoration(
                           color: casing,
                           shape: BoxShape.circle,
-                          border: Border.all(color: ink, width: 4),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF5B8BE0)
+                                : AppTheme.accentOf(context),
+                            width: 4,
+                          ),
                         ),
                       ),
                     ),
@@ -282,10 +288,7 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                       height: 64,
                       child: _GpsPuck(
                         live: meter.isRunning,
-                        ink: ink,
-                        fill: isDark
-                            ? const Color(0xFF0A2822)
-                            : widget.colors.paper,
+                        blue: blue,
                       ),
                     ),
                   ],
@@ -295,7 +298,7 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
         ),
 
         // Credit required by the OpenStreetMap licence (ODbL), kept in view
-        // just above the ticket.
+        // just above the sheet.
         Positioned(
           left: 0,
           bottom: widget.bottomInset,
@@ -307,16 +310,23 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                 Uri.parse('https://www.openstreetmap.org/copyright'),
                 mode: LaunchMode.externalApplication,
               ),
-              child: Container(
-                margin: const EdgeInsets.only(top: 16),
-                padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
-                color: casing.withValues(alpha: 0.78),
-                child: Text(
-                  '© OpenStreetMap contributors',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.1,
-                    color: AppTheme.inkOf(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 9),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardOf(context).withValues(alpha: 0.80),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                    child: Text(
+                      '© OpenStreetMap contributors',
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.15,
+                        color: AppTheme.mutedOf(context),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -326,8 +336,8 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
 
         // Only when you've moved the map away.
         Positioned(
-          right: 12,
-          bottom: widget.bottomInset + 12,
+          right: 14,
+          bottom: widget.bottomInset + 14,
           child: AnimatedSwitcher(
             duration: AppTheme.motion(
               context,
@@ -335,14 +345,10 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
             ),
             child: _isFollowing
                 ? const SizedBox.shrink()
-                : SquareKey(
-                    icon: Icons.my_location_rounded,
+                : RoundKey(
+                    icon: CupertinoIcons.location_fill,
                     tooltip: 'Back to my location',
                     onPressed: _recenter,
-                    fill: Print.bottle,
-                    ink: widget.colors.ink == Print.bottle
-                        ? widget.colors.paper
-                        : widget.colors.ink,
                   ),
           ),
         ),
@@ -354,9 +360,9 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
 /// You are here. Rings out once every two seconds while a trip is measured.
 class _GpsPuck extends StatefulWidget {
   final bool live;
-  final Color ink, fill;
+  final Color blue;
 
-  const _GpsPuck({required this.live, required this.ink, required this.fill});
+  const _GpsPuck({required this.live, required this.blue});
 
   @override
   State<_GpsPuck> createState() => _GpsPuckState();
@@ -399,35 +405,40 @@ class _GpsPuckState extends State<_GpsPuck>
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(painter: _PuckPainter(_ping, widget.ink, widget.fill)),
+    child: CustomPaint(painter: _PuckPainter(_ping, widget.blue)),
   );
 }
 
 class _PuckPainter extends CustomPainter {
-  _PuckPainter(this.ping, this.ink, this.fill) : super(repaint: ping);
+  _PuckPainter(this.ping, this.blue) : super(repaint: ping);
 
   final Animation<double> ping;
-  final Color ink, fill;
+  final Color blue;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final t = ping.value;
     if (t > 0) {
+      final fade = 1 - Curves.easeIn.transform(t);
       canvas.drawCircle(
         c,
-        13 + 18 * Curves.easeOut.transform(t),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = ink.withValues(alpha: 1 - t),
+        11 + 21 * Curves.easeOut.transform(t),
+        Paint()..color = blue.withValues(alpha: 0.30 * fade),
       );
     }
     canvas
-      ..drawCircle(c, 13, Paint()..color = ink)
-      ..drawCircle(c, 7, Paint()..color = fill);
+      ..drawCircle(
+        c.translate(0, 1.5),
+        12,
+        Paint()
+          ..color = AppTheme.navy.withValues(alpha: 0.28)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      )
+      ..drawCircle(c, 11, Paint()..color = Colors.white)
+      ..drawCircle(c, 7.5, Paint()..color = blue);
   }
 
   @override
-  bool shouldRepaint(_PuckPainter old) => old.ink != ink || old.fill != fill;
+  bool shouldRepaint(_PuckPainter old) => old.blue != blue;
 }

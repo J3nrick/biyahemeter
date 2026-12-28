@@ -66,8 +66,8 @@ void main() {
   setUpAll(() async {
     // Real letters, real widths: overflows show up here, not on a phone.
     for (final (family, files) in [
-      ('Saira', ['Saira-400', 'Saira-500', 'Saira-600', 'Saira-700']),
-      ('Saira Stencil One', ['SairaStencilOne']),
+      ('Inter', ['Inter-400', 'Inter-500', 'Inter-600', 'Inter-700']),
+      ('Inter Display', ['InterDisplay-500', 'InterDisplay-600']),
     ]) {
       final loader = FontLoader(family);
       for (final f in files) {
@@ -126,7 +126,7 @@ void main() {
         for (final mode in [ThemeMode.light, ThemeMode.dark]) {
           for (final screen in <Widget>[
             const AgreementsScreen(),
-            Scaffold(body: RidePad(onPicked: () {})),
+            Scaffold(body: RideList(onPicked: () {})),
             const SettingsScreen(),
             const PrivacyScreen(),
             const HistoryScreen(),
@@ -156,11 +156,11 @@ void main() {
     }
   }
 
-  testWidgets('picking a ride changes the fare and the paper', (tester) async {
+  testWidgets('picking a ride changes the fare', (tester) async {
     phone(tester, const Size(402, 1200), 1);
     var picked = 0;
     await tester.pumpWidget(
-      app(Scaffold(body: RidePad(onPicked: () => picked++))),
+      app(Scaffold(body: RideList(onPicked: () => picked++))),
     );
     await tester.tap(find.text('Jeepney'));
     expect(picked, 1);

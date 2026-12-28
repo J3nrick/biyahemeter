@@ -4,13 +4,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
+import 'package:biyahe_meter/core/widgets/navy_panel.dart';
 import 'package:biyahe_meter/features/history/history_provider.dart';
+import 'package:biyahe_meter/features/meter/widgets/rolling_fare.dart';
 import 'package:biyahe_meter/features/split/barkada_provider.dart';
 import 'package:biyahe_meter/features/split/fare_split.dart';
 import 'package:biyahe_meter/services/receipt_service.dart';
@@ -108,8 +108,7 @@ class _SplitScreenState extends State<SplitScreen> {
     final text = Theme.of(context).textTheme;
     final result = _split.of(_bill);
     final width = MediaQuery.sizeOf(context).width;
-    final side = width >= 640 ? (width - 600) / 2 : 20.0;
-    final print = Print.of(context, FarePreset.stockOf(_trip.presetName));
+    final side = width >= 640 ? (width - 600) / 2 : 16.0;
     final pad = EdgeInsets.symmetric(horizontal: side);
     final hasSpare = _split.roundUp && result.over > 0.004;
 
@@ -122,18 +121,18 @@ class _SplitScreenState extends State<SplitScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.only(bottom: 28),
               children: [
-                _Bill(
-                  split: _split,
-                  result: result,
-                  colors: print,
-                  side: side,
-                  onCount: _setCount,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 16),
+                  child: _Bill(
+                    split: _split,
+                    result: result,
+                    onCount: _setCount,
+                  ),
                 ),
-                const SizedBox(height: 8),
                 Padding(
                   padding: pad,
-                  child: InkTabs<SplitMode>(
-                    spread: true,
+                  child: Segments<SplitMode>(
+                    onPage: true,
                     options: const {
                       SplitMode.equal: 'Equally',
                       SplitMode.byDropOff: 'By drop-off',
@@ -144,7 +143,7 @@ class _SplitScreenState extends State<SplitScreen> {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(side, 8, side, 4),
+                  padding: EdgeInsets.fromLTRB(side + 4, 10, side + 4, 12),
                   child: Text(switch (_split.mode) {
                     SplitMode.equal => 'Hati-hati. Everyone pays the same.',
                     SplitMode.byDropOff =>
@@ -152,33 +151,37 @@ class _SplitScreenState extends State<SplitScreen> {
                     SplitMode.custom => 'Type what each person pays.',
                   }, style: text.bodySmall),
                 ),
-                for (var i = 0; i < _split.riders.length; i++)
-                  Padding(
-                    key: ValueKey(i),
-                    padding: pad,
-                    child: _RiderRow(
-                      index: i,
-                      split: _split,
-                      amount: result.shares[i],
-                      tripKm: _bill.distanceKm,
-                      canDiscount: !_bill.alreadyDiscounted,
-                      stock: FarePreset.stockOf(_trip.presetName),
-                      onChanged: (r) => _setRider(i, r),
-                      onPayer: () => _set(_split.copyWith(payer: i)),
-                    ),
+                Padding(
+                  padding: pad,
+                  child: Group(
+                    indent: 66,
+                    children: [
+                      for (var i = 0; i < _split.riders.length; i++)
+                        _RiderRow(
+                          key: ValueKey(i),
+                          index: i,
+                          split: _split,
+                          amount: result.shares[i],
+                          tripKm: _bill.distanceKm,
+                          canDiscount: !_bill.alreadyDiscounted,
+                          onChanged: (r) => _setRider(i, r),
+                          onPayer: () => _set(_split.copyWith(payer: i)),
+                        ),
+                    ],
                   ),
+                ),
                 if (_split.mode == SplitMode.custom && !result.balanced)
                   Padding(
-                    padding: EdgeInsets.fromLTRB(side, 14, side, 0),
+                    padding: EdgeInsets.fromLTRB(side + 4, 14, side + 4, 0),
                     child: Text(
                       '${money(-result.over)} still to cover.',
-                      style: text.titleMedium?.copyWith(
+                      style: text.titleSmall?.copyWith(
                         color: AppTheme.dangerOf(context),
                       ),
                     ),
                   ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(side, 12, side, 0),
+                  padding: EdgeInsets.fromLTRB(side + 4, 12, side + 4, 0),
                   child: Text(
                     _bill.alreadyDiscounted
                         ? 'The 20% discount is already in this fare, so it is '
@@ -189,58 +192,58 @@ class _SplitScreenState extends State<SplitScreen> {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(side, 26, side, 4),
-                  child: Text('Before you send it', style: text.titleLarge),
-                ),
-                Padding(
                   padding: pad,
-                  child: _FieldRow(
-                    label: 'Toll, parking, tip',
-                    note: 'Shared equally',
-                    field: _AmountField(
-                      controller: _extras,
-                      label: 'Toll, parking and tip in pesos',
-                      onChanged: (v) => _set(_split.copyWith(extras: v ?? 0)),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: pad,
-                  child: SwitchRow(
-                    label: 'Round up to whole pesos',
-                    note: hasSpare
-                        ? '${money(result.over)} extra. Pang-tip na.'
-                        : 'No hunting for centavos',
-                    value: _split.roundUp,
-                    onChanged: _split.mode == SplitMode.custom
-                        ? null
-                        : (v) => _set(_split.copyWith(roundUp: v)),
-                  ),
-                ),
-                Padding(
-                  padding: pad,
-                  child: _FieldRow(
-                    label: _split.riders[_split.payer].name.trim().isEmpty &&
-                            _split.payer == 0
-                        ? 'Pay me at'
-                        : 'Pay ${_split.nameOf(_split.payer)} at',
-                    note: 'GCash or Maya, added to the message',
-                    field: _Box(
-                      child: TextField(
-                        controller: _payTo,
-                        keyboardType: TextInputType.phone,
-                        textAlign: TextAlign.center,
-                        maxLength: 24,
-                        style: text.titleSmall,
-                        decoration: const InputDecoration(
-                          hintText: '09XX XXX XXXX',
-                          counterText: '',
-                          isCollapsed: true,
-                          border: InputBorder.none,
+                  child: Group(
+                    title: 'Before you send it',
+                    children: [
+                      _FieldRow(
+                        label: 'Toll, parking, tip',
+                        note: 'Shared equally',
+                        field: _AmountField(
+                          controller: _extras,
+                          label: 'Toll, parking and tip in pesos',
+                          onChanged: (v) =>
+                              _set(_split.copyWith(extras: v ?? 0)),
                         ),
-                        onChanged: context.read<BarkadaProvider>().setPayTo,
                       ),
-                    ),
+                      SwitchRow(
+                        label: 'Round up to whole pesos',
+                        note: hasSpare
+                            ? '${money(result.over)} extra. Pang-tip na.'
+                            : 'No hunting for centavos',
+                        value: _split.roundUp,
+                        onChanged: _split.mode == SplitMode.custom
+                            ? null
+                            : (v) => _set(_split.copyWith(roundUp: v)),
+                      ),
+                      _FieldRow(
+                        label:
+                            _split.riders[_split.payer].name.trim().isEmpty &&
+                                _split.payer == 0
+                            ? 'Pay me at'
+                            : 'Pay ${_split.nameOf(_split.payer)} at',
+                        note: 'GCash or Maya, added to the message',
+                        field: FieldBox(
+                          child: TextField(
+                            controller: _payTo,
+                            keyboardType: TextInputType.phone,
+                            textAlign: TextAlign.center,
+                            maxLength: 24,
+                            style: text.titleSmall,
+                            decoration: InputDecoration(
+                              hintText: '09XX XXX XXXX',
+                              hintStyle: text.bodyMedium?.copyWith(
+                                color: AppTheme.mutedOf(context),
+                              ),
+                              counterText: '',
+                              isCollapsed: true,
+                              border: InputBorder.none,
+                            ),
+                            onChanged: context.read<BarkadaProvider>().setPayTo,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -257,7 +260,7 @@ class _SplitScreenState extends State<SplitScreen> {
                 padding: EdgeInsets.fromLTRB(side, 12, side, 12),
                 child: Row(
                   children: [
-                    LineButton(
+                    SoftButton(
                       label: 'Copy',
                       onPressed: () => _share(copy: true),
                     ),
@@ -284,15 +287,11 @@ class _SplitScreenState extends State<SplitScreen> {
 class _Bill extends StatelessWidget {
   final FareSplit split;
   final SplitResult result;
-  final Print colors;
-  final double side;
   final ValueChanged<int> onCount;
 
   const _Bill({
     required this.split,
     required this.result,
-    required this.colors,
-    required this.side,
     required this.onCount,
   });
 
@@ -304,72 +303,74 @@ class _Bill extends StatelessWidget {
     // An odd centavo isn't worth showing as a range.
     final same = high - low < 0.015;
 
-    return ColoredBox(
-      color: colors.paper,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(side, 18, side, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 56,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      money(same ? high : low),
-                      style: AppTheme.stencil(58, color: colors.ink),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      same ? 'each' : 'to ${money(high)} each',
-                      style: text.titleLarge?.copyWith(color: colors.ink),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Text(
-              '${money(result.toPay)} to the driver',
-              style: text.titleMedium?.copyWith(color: colors.ink),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 52,
-              child: TornStrip(
-                shares: result.shares,
-                labels: [
-                  for (var i = 0; i < split.riders.length; i++) _mark(split, i),
-                ],
-                ink: colors.ink,
-                paper: colors.paper,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'How many of you?',
-                    style: text.titleMedium?.copyWith(color: colors.ink),
+    return NavyPanel(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 52,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  RollingFare(
+                    text: money(same ? high : low),
+                    style: AppTheme.figure(52, color: Colors.white),
                   ),
-                ),
-                CountStepper(
-                  count: split.riders.length,
-                  min: FareSplit.minRiders,
-                  max: FareSplit.maxRiders,
-                  noun: 'people',
-                  onChanged: onCount,
-                  ink: colors.ink,
-                ),
+                  const SizedBox(width: 9),
+                  Text(
+                    same ? 'each' : 'to ${money(high)} each',
+                    style: text.titleLarge?.copyWith(
+                      color: NavyPanel.soft,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${money(result.toPay)} to the driver',
+            style: text.titleMedium?.copyWith(
+              color: NavyPanel.soft,
+              fontFeatures: AppTheme.tabular,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 34,
+            child: ShareBar(
+              shares: result.shares,
+              labels: [
+                for (var i = 0; i < split.riders.length; i++) _mark(split, i),
               ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'How many of you?',
+                  style: text.titleMedium?.copyWith(color: Colors.white),
+                ),
+              ),
+              CountStepper(
+                count: split.riders.length,
+                min: FareSplit.minRiders,
+                max: FareSplit.maxRiders,
+                noun: 'people',
+                onChanged: onCount,
+                onNavy: true,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -381,20 +382,13 @@ String _mark(FareSplit split, int i) =>
     ? '$i'
     : split.nameOf(i).characters.first.toUpperCase();
 
-/// The bill as one strip, torn into a piece per person. Pieces are as wide as
+/// The bill as one stretch of road, a piece per person. Pieces are as long as
 /// what each one pays, and slide when that changes.
-class TornStrip extends StatelessWidget {
+class ShareBar extends StatelessWidget {
   final List<double> shares;
   final List<String> labels;
-  final Color ink, paper;
 
-  const TornStrip({
-    super.key,
-    required this.shares,
-    required this.labels,
-    required this.ink,
-    required this.paper,
-  });
+  const ShareBar({super.key, required this.shares, required this.labels});
 
   @override
   Widget build(BuildContext context) {
@@ -407,8 +401,7 @@ class TornStrip extends StatelessWidget {
       tween: _ListTween(end: target),
       duration: AppTheme.motion(context, const Duration(milliseconds: 380)),
       curve: Curves.easeOutCubic,
-      builder: (context, v, _) =>
-          CustomPaint(painter: _StripPainter(v, labels, ink, paper)),
+      builder: (context, v, _) => CustomPaint(painter: _BarPainter(v, labels)),
     );
   }
 }
@@ -423,50 +416,57 @@ class _ListTween extends Tween<List<double>> {
   ];
 }
 
-class _StripPainter extends CustomPainter {
-  _StripPainter(this.v, this.labels, this.ink, this.paper);
+class _BarPainter extends CustomPainter {
+  _BarPainter(this.v, this.labels);
 
   final List<double> v;
   final List<String> labels;
-  final Color ink, paper;
 
-  static const _teeth = 7, _bite = 3.5, _gap = 2.0;
+  static const _gap = 3.0, _corner = Radius.circular(8);
 
   @override
   void paint(Canvas canvas, Size size) {
     final total = v.fold(0.0, (a, b) => a + b);
-    final fill = Paint()..color = ink;
     if (total <= 0) {
-      canvas.drawRect(Offset.zero & size, fill..color = ink.withValues(alpha: .25));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, _corner),
+        Paint()..color = const Color(0x24FFFFFF),
+      );
       return;
     }
     final last = v.lastIndexWhere((s) => s > 0);
     var x = 0.0;
     for (var i = 0; i <= last; i++) {
       final w = v[i] / total * size.width;
-      if (w > 0.5) {
-        final left = x, right = x + w;
-        final path = Path()..moveTo(left, 0);
-        final step = size.height / (_teeth * 2);
-        path.lineTo(right, 0);
-        if (i < last) _tear(path, right - _gap, 0, step);
-        path
-          ..lineTo(right, size.height)
-          ..lineTo(left, size.height);
-        if (i > 0) _tear(path, left + _gap, size.height, -step);
-        path.close();
-        canvas.drawPath(path, fill);
-        if (i < labels.length && w > 20) {
+      final right = i < last ? x + w - _gap : x + w;
+      if (right - x > 0.5) {
+        // From the brand blue to the road's cyan, one step per person.
+        final t = last == 0 ? 1.0 : i / last;
+        canvas.drawRRect(
+          RRect.fromLTRBR(x, 0, right, size.height, _corner),
+          Paint()
+            ..color = Color.lerp(
+              const Color(0xFF6E9BEA),
+              AppTheme.cyan,
+              t,
+            )!,
+        );
+        if (i < labels.length && w > 18) {
           final tp = TextPainter(
             text: TextSpan(
               text: labels[i],
-              style: AppTheme.stencil(20, color: paper),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.navy,
+              ),
             ),
             textDirection: TextDirection.ltr,
           )..layout();
           tp.paint(
             canvas,
-            Offset((left + right - tp.width) / 2, (size.height - tp.height) / 2),
+            Offset((x + right - tp.width) / 2, (size.height - tp.height) / 2),
           );
           tp.dispose();
         }
@@ -475,16 +475,8 @@ class _StripPainter extends CustomPainter {
     }
   }
 
-  /// Zigzag down (or back up) a torn edge at [x].
-  void _tear(Path path, double x, double from, double step) {
-    for (var i = 0; i <= _teeth * 2; i++) {
-      path.lineTo(x + (i.isEven ? -_bite / 2 : _bite / 2), from + step * i);
-    }
-  }
-
   @override
-  bool shouldRepaint(_StripPainter old) =>
-      old.v != v || old.ink != ink || old.labels != labels;
+  bool shouldRepaint(_BarPainter old) => old.v != v || old.labels != labels;
 }
 
 // ── People ──────────────────────────────────────────────────────
@@ -495,17 +487,16 @@ class _RiderRow extends StatefulWidget {
   final double amount;
   final double tripKm;
   final bool canDiscount;
-  final Stock stock;
   final ValueChanged<Rider> onChanged;
   final VoidCallback onPayer;
 
   const _RiderRow({
+    super.key,
     required this.index,
     required this.split,
     required this.amount,
     required this.tripKm,
     required this.canDiscount,
-    required this.stock,
     required this.onChanged,
     required this.onPayer,
   });
@@ -544,11 +535,8 @@ class _RiderRowState extends State<_RiderRow> {
       widget.tripKm,
     );
 
-    return Container(
-      padding: const EdgeInsets.only(top: 12, bottom: 6),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppTheme.ruleOf(context))),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -558,10 +546,17 @@ class _RiderRowState extends State<_RiderRow> {
                 width: 38,
                 height: 38,
                 alignment: Alignment.center,
-                color: widget.stock.color,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppTheme.accentOf(context).withValues(
+                    alpha: AppTheme.isDark(context) ? 0.20 : 0.10,
+                  ),
+                ),
                 child: Text(
                   _mark(widget.split, i),
-                  style: AppTheme.stencil(19, color: Print.bottle),
+                  style: text.titleSmall?.copyWith(
+                    color: AppTheme.accentOf(context),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -597,8 +592,8 @@ class _RiderRowState extends State<_RiderRow> {
               else
                 Text(
                   money(widget.amount),
-                  style: AppTheme.stencil(
-                    22,
+                  style: AppTheme.figure(
+                    19,
                     color: settled ? muted : AppTheme.inkOf(context),
                   ).copyWith(
                     decoration: settled ? TextDecoration.lineThrough : null,
@@ -638,8 +633,10 @@ class _RiderRowState extends State<_RiderRow> {
                 ),
               ],
             ),
-          Wrap(
-            spacing: 18,
+          Padding(
+            padding: const EdgeInsets.only(left: 50),
+            child: Wrap(
+            spacing: 16,
             children: [
               _Tick(
                 label: 'Paid driver',
@@ -663,6 +660,7 @@ class _RiderRowState extends State<_RiderRow> {
                   ),
                 ),
             ],
+            ),
           ),
         ],
       ),
@@ -670,7 +668,7 @@ class _RiderRowState extends State<_RiderRow> {
   }
 }
 
-/// A box to tick on the form.
+/// Something true about one person, on or off.
 class _Tick extends StatelessWidget {
   final String label;
   final bool on;
@@ -680,7 +678,7 @@ class _Tick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppTheme.inkOf(context);
+    final blue = AppTheme.actionOf(context);
     return Semantics(
       checked: on,
       child: InkWell(
@@ -699,27 +697,25 @@ class _Tick extends StatelessWidget {
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: on ? ink : null,
-                  borderRadius: BorderRadius.circular(3),
+                  color: on ? blue : null,
+                  borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: on ? ink : AppTheme.mutedOf(context),
+                    color: on ? blue : AppTheme.mutedOf(context),
                     width: 1.5,
                   ),
                 ),
                 child: on
-                    ? Icon(
+                    ? const Icon(
                         CupertinoIcons.checkmark_alt,
-                        size: 15,
-                        color: Theme.of(context).colorScheme.surface,
+                        size: 14,
+                        color: Colors.white,
                       )
                     : null,
               ),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontSize: 15),
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -745,11 +741,8 @@ class _FieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppTheme.ruleOf(context))),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
       child: Row(
         children: [
           Expanded(
@@ -769,26 +762,6 @@ class _FieldRow extends StatelessWidget {
   }
 }
 
-class _Box extends StatelessWidget {
-  final Widget child;
-  const _Box({required this.child});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 44,
-    alignment: Alignment.center,
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    decoration: BoxDecoration(
-      border: Border.all(
-        color: AppTheme.inkOf(context).withValues(alpha: 0.45),
-        width: 1.5,
-      ),
-      borderRadius: BorderRadius.circular(AppTheme.corner),
-    ),
-    child: child,
-  );
-}
-
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
@@ -805,7 +778,7 @@ class _AmountField extends StatelessWidget {
     final style = Theme.of(context).textTheme.titleMedium;
     return Semantics(
       label: label,
-      child: _Box(
+      child: FieldBox(
         child: Row(
           children: [
             Text('₱', style: style?.copyWith(color: AppTheme.mutedOf(context))),

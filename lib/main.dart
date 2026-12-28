@@ -65,15 +65,10 @@ Future<void> main() async {
 
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   LicenseRegistry.addLicense(() async* {
-    for (final (font, file) in const [
-      ('Saira', 'OFL-Saira'),
-      ('Saira Stencil One', 'OFL-SairaStencilOne'),
-    ]) {
-      yield LicenseEntryWithLineBreaks(
-        [font],
-        await rootBundle.loadString('assets/fonts/$file.txt'),
-      );
-    }
+    yield LicenseEntryWithLineBreaks(
+      const ['Inter'],
+      await rootBundle.loadString('assets/fonts/OFL-Inter.txt'),
+    );
   });
 
   runApp(

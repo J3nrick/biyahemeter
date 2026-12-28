@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:biyahe_meter/core/brand/brand_mark.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
+import 'package:biyahe_meter/core/widgets/navy_panel.dart';
 import 'package:biyahe_meter/features/fare/ride_picker.dart';
 import 'package:biyahe_meter/features/meter/home_screen.dart';
 import 'package:biyahe_meter/features/onboarding/agreements_provider.dart';
@@ -47,97 +47,99 @@ class AgreementsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final print = Print.of(context, Stock.yellow);
     final width = MediaQuery.sizeOf(context).width;
-    final side = width >= 640 ? (width - 520) / 2 : 24.0;
-    final ink = print.ink;
+    final side = width >= 640 ? (width - 480) / 2 : 24.0;
 
-    return Scaffold(
-      backgroundColor: print.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(side, 28, side, 16),
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: BrandMark(height: 62, color: ink),
-                  ),
-                  const SizedBox(height: 34),
-                  Text(
-                    'Before you ride',
-                    style: text.headlineMedium?.copyWith(color: ink),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final (title, body) in _points)
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(color: ink, width: 1.5),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: AppTheme.navy,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: AppTheme.navy,
+        body: NavyPanel(
+          radius: 0,
+          padding: EdgeInsets.zero,
+          child: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(side, 40, side, 16),
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BrandMark(height: 58, onNavy: true),
+                      ),
+                      const SizedBox(height: 44),
+                      Text(
+                        'Before you ride',
+                        style: text.headlineMedium?.copyWith(
+                          color: Colors.white,
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: text.titleMedium?.copyWith(
-                              color: ink,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      const SizedBox(height: 22),
+                      for (final (i, (title, body)) in _points.indexed) ...[
+                        if (i > 0)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 18),
+                            child: Divider(color: NavyPanel.rule),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            body,
-                            style: text.bodyMedium?.copyWith(
-                              color: ink,
-                              fontSize: 16,
-                            ),
+                        Text(
+                          title,
+                          style: text.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(side, 4, side, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SolidButton(
-                    label: 'I understand',
-                    fill: ink,
-                    on: print.paper,
-                    onPressed: () => _agree(context),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          body,
+                          style: text.bodyMedium?.copyWith(
+                            color: NavyPanel.soft,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: ink),
-                    onPressed: () => Navigator.of(context).push(
-                      CupertinoPageRoute<void>(
-                        builder: (_) => const PrivacyScreen(),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SolidButton(
+                        label: 'I understand',
+                        fill: Colors.white,
+                        on: AppTheme.navy,
+                        onPressed: () => _agree(context),
                       ),
-                    ),
-                    child: const Text(
-                      'Read about privacy',
-                      style: TextStyle(decoration: TextDecoration.underline),
-                    ),
+                      const SizedBox(height: 4),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          CupertinoPageRoute<void>(
+                            builder: (_) => const PrivacyScreen(),
+                          ),
+                        ),
+                        child: const Text('Read about privacy'),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The pad of tickets, once, so the first fare is for the right ride.
+/// The list of rides, once, so the first fare is for the right ride.
 class _FirstRide extends StatelessWidget {
   const _FirstRide();
 
@@ -145,7 +147,7 @@ class _FirstRide extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
-      child: RidePad(
+      child: RideList(
         onPicked: () => Navigator.of(context).pushReplacement(
           PageRouteBuilder<void>(
             pageBuilder: (_, _, _) => const HomeScreen(),

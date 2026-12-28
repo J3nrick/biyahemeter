@@ -2,17 +2,19 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:biyahe_meter/core/brand/ride_icon.dart';
 import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
+import 'package:biyahe_meter/core/widgets/navy_panel.dart';
 import 'package:biyahe_meter/features/history/history_provider.dart';
+import 'package:biyahe_meter/features/meter/widgets/rolling_fare.dart';
 import 'package:biyahe_meter/features/meter/widgets/trip_summary_sheet.dart';
 import 'package:biyahe_meter/services/analytics_service.dart';
 
-/// Past trips, as the stubs you kept.
+/// Past trips, by day, with what they came to.
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 
@@ -23,23 +25,12 @@ class HistoryScreen extends StatelessWidget {
     final snap = history.snapshot;
     final trips = history.filteredTrips;
     final width = MediaQuery.sizeOf(context).width;
-    final side = width >= 640 ? (width - 600) / 2 : 20.0;
+    final side = width >= 640 ? (width - 600) / 2 : 16.0;
     final now = DateTime.now();
 
-    final rows = <Widget>[];
-    DateTime? day;
+    final days = <DateTime, List<TripRecord>>{};
     for (final t in trips) {
-      final d = DateUtils.dateOnly(t.endedAt);
-      if (d != day) {
-        day = d;
-        rows.add(
-          Padding(
-            padding: EdgeInsets.fromLTRB(side, 22, side, 8),
-            child: Text(_dayName(d, now), style: text.titleMedium),
-          ),
-        );
-      }
-      rows.add(_Stub(trip: t, side: side));
+      (days[DateUtils.dateOnly(t.endedAt)] ??= []).add(t);
     }
 
     return Scaffold(
@@ -62,9 +53,9 @@ class HistoryScreen extends StatelessWidget {
           ),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(side, 10, side, 0),
-              child: InkTabs<AnalyticsPeriod>(
-                spread: true,
+              padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+              child: Segments<AnalyticsPeriod>(
+                onPage: true,
                 options: const {
                   AnalyticsPeriod.today: 'Today',
                   AnalyticsPeriod.week: 'Week',
@@ -77,7 +68,7 @@ class HistoryScreen extends StatelessWidget {
             ),
             if (trips.isEmpty)
               Padding(
-                padding: EdgeInsets.fromLTRB(side, 48, side, 0),
+                padding: EdgeInsets.fromLTRB(side + 4, 48, side + 4, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -90,15 +81,16 @@ class HistoryScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       history.trips.isEmpty
-                          ? 'Start a trip and its ticket is kept here, on this '
-                                'phone only.'
+                          ? 'Every trip you finish is kept here, on this phone '
+                                'only.'
                           : 'Your older trips are under All.',
                       style: text.bodyLarge?.copyWith(
                         color: AppTheme.mutedOf(context),
                       ),
                     ),
                     const SizedBox(height: 20),
-                    LineButton(
+                    SoftButton(
+                      onPage: true,
                       label: history.trips.isEmpty
                           ? 'Back to the map'
                           : 'Show all trips',
@@ -109,52 +101,43 @@ class HistoryScreen extends StatelessWidget {
                   ],
                 ),
               )
-            else ...[
+            else
               Padding(
-                padding: EdgeInsets.fromLTRB(side, 18, side, 0),
+                padding: EdgeInsets.fromLTRB(side, 14, side, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        money(snap.totalEarnings),
-                        style: AppTheme.stencil(
-                          46,
-                          color: AppTheme.inkOf(context),
+                    _Total(snap),
+                    const SizedBox(height: 12),
+                    Group(
+                      children: [
+                        LedgerRow(
+                          'Gas used, estimated',
+                          money(snap.totalFuelCost),
                         ),
+                        LedgerRow(
+                          'Fares minus gas',
+                          money(snap.netEarnings),
+                          note: 'If you’re the one driving',
+                        ),
+                      ],
+                    ),
+                    for (final MapEntry(key: day, value: list) in days.entries)
+                      Group(
+                        title: _dayName(day, now),
+                        indent: 70,
+                        children: [for (final t in list) _TripRow(t)],
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${snap.tripCount} ${snap.tripCount == 1 ? 'trip' : 'trips'}, '
-                      '${snap.totalDistanceKm.toStringAsFixed(1)} km, '
-                      '${snap.totalWaitingMinutes.toStringAsFixed(0)} min waiting',
-                      style: text.titleMedium,
-                    ),
-                    const SizedBox(height: 10),
-                    Divider(color: AppTheme.ruleOf(context)),
-                    LedgerRow('Gas used, estimated', money(snap.totalFuelCost)),
-                    LedgerRow(
-                      'Fares minus gas',
-                      money(snap.netEarnings),
-                      note: 'If you’re the one driving',
-                    ),
                   ],
                 ),
               ),
-              ...rows,
-            ],
             if (history.trips.isNotEmpty)
               Padding(
-                padding: EdgeInsets.fromLTRB(side, 24, side, 0),
+                padding: EdgeInsets.fromLTRB(side, 20, side, 0),
                 child: Align(
-                  alignment: Alignment.centerLeft,
                   child: TextButton(
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.dangerOf(context),
-                      padding: EdgeInsets.zero,
                     ),
                     onPressed: () async {
                       final ok = await confirm(
@@ -189,63 +172,111 @@ class HistoryScreen extends StatelessWidget {
   }
 }
 
-class _Stub extends StatelessWidget {
-  final TripRecord trip;
-  final double side;
-
-  const _Stub({required this.trip, required this.side});
+/// What the period came to.
+class _Total extends StatelessWidget {
+  final AnalyticsSnapshot snap;
+  const _Total(this.snap);
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final print = Print.of(context, FarePreset.stockOf(trip.presetName));
-    final split = trip.split;
-    final small = text.bodySmall?.copyWith(
-      color: print.ink,
-      fontWeight: FontWeight.w500,
-    );
-
-    return Material(
-      color: print.paper,
-      shape: Border(bottom: BorderSide(color: print.rule)),
-      child: InkWell(
-        onTap: () => showPastTrip(context, trip),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(side, 12, side, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      FarePreset.signOf(trip.presetName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(color: print.ink),
-                    ),
-                    Text(
-                      '${DateFormat('h:mm a').format(trip.endedAt)}, '
-                      '${trip.distanceKm.toStringAsFixed(1)} km',
-                      style: small,
-                    ),
-                  ],
+    return NavyPanel(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 50,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: MediaQuery.withNoTextScaling(
+                child: RollingFare(
+                  text: money(snap.totalEarnings),
+                  style: AppTheme.figure(50, color: Colors.white),
                 ),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            '${snap.tripCount} ${snap.tripCount == 1 ? 'trip' : 'trips'}, '
+            '${snap.totalDistanceKm.toStringAsFixed(1)} km, '
+            '${snap.totalWaitingMinutes.toStringAsFixed(0)} min waiting',
+            style: text.bodyMedium?.copyWith(
+              color: NavyPanel.soft,
+              fontFeatures: AppTheme.tabular,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TripRow extends StatelessWidget {
+  final TripRecord trip;
+  const _TripRow(this.trip);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final preset = FarePreset.named(trip.presetName);
+    final split = trip.split;
+    final small = text.bodySmall?.copyWith(fontFeatures: AppTheme.tabular);
+
+    return InkWell(
+      onTap: () => showPastTrip(context, trip),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              child: preset == null
+                  ? null
+                  : RideIcon(
+                      preset.id,
+                      color: AppTheme.accentOf(context),
+                      height: 27,
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    money(trip.totalFare),
-                    style: AppTheme.stencil(23, color: print.ink),
+                    FarePreset.signOf(trip.presetName),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
                   ),
-                  if (split != null)
-                    Text('split by ${split.riders.length}', style: small),
+                  const SizedBox(height: 1),
+                  Text(
+                    '${DateFormat('h:mm a').format(trip.endedAt)}, '
+                    '${trip.distanceKm.toStringAsFixed(1)} km',
+                    style: small,
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  money(trip.totalFare),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabular,
+                  ),
+                ),
+                if (split != null)
+                  Text('split by ${split.riders.length}', style: small),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -10,27 +10,26 @@ import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/features/split/fare_split.dart';
 
 class ReceiptService {
-  static const _ink = PdfColor.fromInt(0xFF0F3D34);
-  static const _muted = PdfColor.fromInt(0xFF4A6A62);
-  static const _rule = PdfColor.fromInt(0xFFC9D6D0);
+  static const _ink = PdfColor.fromInt(0xFF121417);
+  static const _muted = PdfColor.fromInt(0xFF5E6572);
+  static const _navy = PdfColor.fromInt(0xFF0A1A3D);
+  static const _soft = PdfColor.fromInt(0xFFC3CBDC);
+  static const _rule = PdfColor.fromInt(0xFFE5E7EB);
 
-  /// One A5 page: the ticket on top, the arithmetic under it.
+  /// One A5 page: the fare on navy, the arithmetic under it.
   Future<Uint8List> buildPdfBytes(TripRecord trip) async {
     Future<pw.Font> font(String f) async =>
         pw.Font.ttf(await rootBundle.load('assets/fonts/$f.ttf'));
-    final stencil = await font('SairaStencilOne');
+    final figure = await font('InterDisplay-600');
     final doc = pw.Document(
       title: 'Biyahe Meter trip',
       theme: pw.ThemeData.withFont(
-        base: await font('Saira-400'),
-        bold: await font('Saira-700'),
+        base: await font('Inter-400'),
+        bold: await font('Inter-600'),
       ),
     );
     final day = DateFormat('MMMM d, yyyy');
     final time = DateFormat('h:mm a');
-    final paper = PdfColor.fromInt(
-      FarePreset.stockOf(trip.presetName).color.toARGB32(),
-    );
     const side = pw.EdgeInsets.symmetric(horizontal: 34);
 
     doc.addPage(
@@ -43,7 +42,7 @@ class ReceiptService {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Container(
-                color: paper,
+                color: _navy,
                 padding: const pw.EdgeInsets.fromLTRB(34, 30, 34, 24),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -52,17 +51,25 @@ class ReceiptService {
                     pw.SizedBox(height: 26),
                     pw.Text(
                       FarePreset.signOf(trip.presetName),
-                      style: pw.TextStyle(font: stencil, fontSize: 18),
+                      style: const pw.TextStyle(
+                        fontSize: 13,
+                        color: _soft,
+                      ),
                     ),
                     pw.Text(
                       money(trip.totalFare),
-                      style: pw.TextStyle(font: stencil, fontSize: 54),
+                      style: pw.TextStyle(
+                        font: figure,
+                        fontSize: 46,
+                        letterSpacing: -1.4,
+                        color: PdfColors.white,
+                      ),
                     ),
                     pw.Text(
                       '${day.format(trip.startedAt)}, '
                       '${time.format(trip.startedAt)} to '
                       '${time.format(trip.endedAt)}',
-                      style: const pw.TextStyle(fontSize: 12),
+                      style: const pw.TextStyle(fontSize: 11, color: _soft),
                     ),
                   ],
                 ),
@@ -128,15 +135,14 @@ class ReceiptService {
 
   static String get _logoSvg {
     final b = LogoPaths.bounds;
-    final d = [
-      LogoPaths.road,
-      for (final l in LogoPaths.letters) l.d,
-      for (final m in LogoPaths.meter) m.d,
-    ];
+    String fill(String color, Iterable<String> d) =>
+        '<g fill="$color">${[for (final p in d) '<path d="$p"/>'].join()}</g>';
     return '<svg xmlns="http://www.w3.org/2000/svg" '
         'viewBox="${b.left} ${b.top} ${b.width} ${b.height}">'
-        '<g fill="#0F3D34">'
-        '${[for (final p in d) '<path d="$p"/>'].join()}'
+        '${fill('#FFFFFF', LogoPaths.letters.map((l) => l.d))}'
+        '${fill('#41D1FF', LogoPaths.meter.map((m) => m.d))}'
+        '${fill('#2FB6F8', [LogoPaths.road])}'
+        '<g fill="#2FB6F8">'
         '${[for (final (x, y, w, h) in LogoPaths.dashes) '<rect x="${x - w / 2}" y="${y - h / 2}" width="$w" height="$h"/>'].join()}'
         '</g></svg>';
   }

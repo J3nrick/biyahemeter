@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -6,12 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:biyahe_meter/core/brand/ride_icon.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/utils/trip_calculator.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
-import 'package:biyahe_meter/core/widgets/punched_ticket.dart';
+import 'package:biyahe_meter/core/widgets/navy_panel.dart';
 import 'package:biyahe_meter/features/fare/fare_matrix_provider.dart';
 import 'package:biyahe_meter/features/fare/ride_picker.dart';
 import 'package:biyahe_meter/features/history/history_screen.dart';
@@ -24,8 +25,7 @@ import 'package:biyahe_meter/features/split/barkada_provider.dart';
 import 'package:biyahe_meter/features/split/fare_split.dart';
 import 'package:biyahe_meter/services/sos_service.dart';
 
-/// The map, with the ride's signboard hung at the top and its ticket at the
-/// bottom.
+/// The map, with the ride at the top and its fare in a sheet at the bottom.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -41,10 +41,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _min = 0.12, _max = 0.90;
 
-  /// Where the ticket rests. One list kept across rebuilds: a new list counts
+  /// Where the sheet rests. One list kept across rebuilds: a new list counts
   /// as a change, and the sheet then snaps back under your finger on every GPS
   /// update.
-  List<double> _rest = const [0.42];
+  List<double> _rest = const [0.5];
 
   @override
   void initState() {
@@ -150,10 +150,11 @@ class _HomeScreenState extends State<HomeScreen> {
     // The fare has to fit whole; past this, the rest of the app still grows.
     final scaler = mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3);
     final grow = (scaler.scale(16) / 16 - 1).clamp(0.0, 0.3);
-    final peekHeight = 352 + 190 * grow + mq.padding.bottom;
-    final peek = (peekHeight / mq.size.height).clamp(0.30, 0.72);
+    final compact = mq.size.height < 700;
+    final peekHeight =
+        (compact ? 376 : 404) + 150 * grow + math.max(mq.padding.bottom, 8);
+    final peek = (peekHeight / mq.size.height).clamp(0.30, 0.80);
     if (_rest.single != peek) _rest = [peek];
-    final print = Print.of(context, meter.activePreset.stock);
 
     final sheet = DraggableScrollableSheet(
       // A new peek (rotation, larger text) needs a new resting height.
@@ -165,10 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
       snap: true,
       shouldCloseOnMinExtent: false,
       snapSizes: _rest,
-      builder: (context, scroll) => _FareTicket(
+      builder: (context, scroll) => _FareSheet(
         scroll: scroll,
         meter: meter,
-        colors: print,
+        compact: compact,
         onStart: () {
           _settle(peek);
           _start(meter);
@@ -192,12 +193,12 @@ class _HomeScreenState extends State<HomeScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            MapWidget(bottomInset: wide ? 0 : peekHeight, colors: print),
+            MapWidget(bottomInset: wide ? 0 : peekHeight),
             Positioned(
               top: mq.padding.top + 10,
-              left: 12,
-              right: 12,
-              child: _TopRow(stock: meter.activePreset.stock),
+              left: 14,
+              right: 14,
+              child: const _TopRow(),
             ),
             if (wide)
               Align(
@@ -219,40 +220,29 @@ class _HomeScreenState extends State<HomeScreen> {
 // ── Over the map ────────────────────────────────────────────────
 
 class _TopRow extends StatelessWidget {
-  final Stock stock;
-  const _TopRow({required this.stock});
+  const _TopRow();
 
   @override
   Widget build(BuildContext context) {
-    final night = AppTheme.isDark(context);
-    final fill = night ? Print.bottleLit : Print.bottle;
     void open(Widget screen) => Navigator.of(
       context,
     ).push(CupertinoPageRoute<void>(builder: (_) => screen));
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: RideSign(stock: stock),
-          ),
+        const Expanded(
+          child: Align(alignment: Alignment.centerLeft, child: RidePill()),
         ),
         const SizedBox(width: 12),
-        SquareKey(
-          icon: CupertinoIcons.tickets,
+        RoundKey(
+          icon: CupertinoIcons.clock,
           tooltip: 'Past trips',
-          fill: fill,
-          ink: stock.color,
           onPressed: () => open(const HistoryScreen()),
         ),
-        const SizedBox(width: 8),
-        SquareKey(
+        const SizedBox(width: 10),
+        RoundKey(
           icon: CupertinoIcons.gear_alt,
           tooltip: 'Settings',
-          fill: fill,
-          ink: stock.color,
           onPressed: () => open(const SettingsScreen()),
         ),
       ],
@@ -260,55 +250,61 @@ class _TopRow extends StatelessWidget {
   }
 }
 
-/// The board in the windshield that says which ride this is. Lit at night.
-class RideSign extends StatelessWidget {
-  final Stock stock;
-  const RideSign({super.key, required this.stock});
+/// Which ride the fare is for; opens the list to change it.
+class RidePill extends StatelessWidget {
+  const RidePill({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final night = AppTheme.isDark(context);
-    final fill = night ? stock.color : Print.bottle;
-    final ink = night ? Print.bottle : stock.color;
-    final sign = context.watch<MeterProvider>().activePreset.sign;
+    final preset = context.watch<MeterProvider>().activePreset;
     return Semantics(
       button: true,
-      label: 'Ride: $sign. Change ride',
+      label: 'Ride: ${preset.sign}. Change ride',
       excludeSemantics: true,
-      child: Material(
-        color: fill,
-        borderRadius: BorderRadius.circular(AppTheme.corner),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            tapFeedback();
-            pickRide(context);
-          },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: AnimatedSwitcher(
-                      duration: AppTheme.motion(
-                        context,
-                        const Duration(milliseconds: 200),
-                      ),
-                      child: Text(
-                        sign,
-                        key: ValueKey(sign),
-                        style: AppTheme.stencil(27, color: ink),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          boxShadow: AppTheme.liftOf(context),
+        ),
+        child: Material(
+          color: AppTheme.cardOf(context),
+          borderRadius: BorderRadius.circular(23),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              tapFeedback();
+              pickRide(context);
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 46),
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RideIcon(
+                    preset.id,
+                    color: AppTheme.accentOf(context),
+                    height: 24,
+                  ),
+                  const SizedBox(width: 9),
+                  Flexible(
+                    child: Text(
+                      preset.sign,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(CupertinoIcons.chevron_down, size: 18, color: ink),
-              ],
+                  const SizedBox(width: 7),
+                  Icon(
+                    CupertinoIcons.chevron_down,
+                    size: 14,
+                    color: AppTheme.mutedOf(context),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -317,18 +313,18 @@ class RideSign extends StatelessWidget {
   }
 }
 
-// ── The ticket ──────────────────────────────────────────────────
+// ── The sheet ───────────────────────────────────────────────────
 
-class _FareTicket extends StatelessWidget {
+class _FareSheet extends StatelessWidget {
   final ScrollController scroll;
   final MeterProvider meter;
-  final Print colors;
+  final bool compact;
   final VoidCallback onStart, onStop, onResume, onDiscard;
 
-  const _FareTicket({
+  const _FareSheet({
     required this.scroll,
     required this.meter,
-    required this.colors,
+    required this.compact,
     required this.onStart,
     required this.onStop,
     required this.onResume,
@@ -337,223 +333,304 @@ class _FareTicket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: colors.paper),
-      duration: AppTheme.motion(context, const Duration(milliseconds: 260)),
-      builder: (context, paper, child) => PunchedTicket(
-        km: meter.distanceKm,
-        includedKm: meter.activePreset.includedKm,
-        colors: Print(paper ?? colors.paper, colors.ink),
-        elevation: 10,
-        child: child!,
-      ),
-      child: CustomScrollView(
-        controller: scroll,
-        slivers: [
-          // Room for the punch marks, which stay put while the rest scrolls.
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _MarksRoom(colors.paper),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, bottom + 20),
-            sliver: SliverList.list(
-              children: [
-                _FareLine(meter: meter, colors: colors),
-                const SizedBox(height: 10),
-                _TripLine(meter: meter, colors: colors),
-                const SizedBox(height: 14),
-                _MainButtons(
-                  meter: meter,
-                  colors: colors,
-                  onStart: onStart,
-                  onStop: onStop,
-                  onResume: onResume,
-                ),
-                const SizedBox(height: 10),
-                _WhoPays(colors: colors),
-                SizedBox(height: bottom + 14),
-                _Details(meter: meter, colors: colors, onDiscard: onDiscard),
-              ],
-            ),
+    final bottom = math.max(MediaQuery.paddingOf(context).bottom, 8.0);
+    final gap = SizedBox(height: compact ? 11 : 14);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppTheme.cardOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.navy.withValues(alpha: 0.18),
+            blurRadius: 40,
+            offset: const Offset(0, -8),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MarksRoom extends SliverPersistentHeaderDelegate {
-  _MarksRoom(this.paper);
-  final Color paper;
-
-  @override
-  double get minExtent => PunchLayout.height;
-  @override
-  double get maxExtent => PunchLayout.height;
-
-  @override
-  Widget build(BuildContext context, double shrink, bool overlaps) =>
-      ColoredBox(color: paper, child: const SizedBox.expand());
-
-  @override
-  bool shouldRebuild(_MarksRoom old) => old.paper != paper;
-}
-
-class _FareLine extends StatelessWidget {
-  final MeterProvider meter;
-  final Print colors;
-  const _FareLine({required this.meter, required this.colors});
-
-  /// What the number is right now, or why it isn't moving.
-  String _caption(BarkadaProvider barkada) {
-    final last = meter.lastUpdateTime;
-    if (meter.isRunning && last == null) return 'Looking for GPS…';
-    if (meter.isRunning &&
-        meter.currentSpeed >= TripCalculator.waitingSpeedThreshold &&
-        DateTime.now().difference(last!).inSeconds > 20) {
-      return 'No GPS here. The fare catches up when it’s back.';
-    }
-    if (barkada.riding) {
-      final n = barkada.count;
-      return meter.activePreset.perPassenger
-          ? '${money(meter.totalFare * n)} for all $n of you'
-          : '${money(meter.totalFare / n)} each, for $n';
-    }
-    final state = meter.isRunning
-        ? 'Estimated fare so far'
-        : meter.canResumeTrip
-        ? 'Trip paused'
-        : 'Starting fare';
-    return meter.discountEnabled ? '$state, 20% off' : state;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fare = meter.totalFare.toStringAsFixed(2);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          label: 'Estimated fare $fare pesos',
-          excludeSemantics: true,
-          child: SizedBox(
-            height: 80,
-            width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              // Sized by the box, not by the text setting.
-              child: MediaQuery.withNoTextScaling(
-                child: RollingFare(
-                  text: '₱$fare',
-                  style: AppTheme.stencil(92, color: colors.ink),
-                ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: CustomScrollView(
+          controller: scroll,
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _Handle(AppTheme.cardOf(context), AppTheme.isDark(context)),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, bottom + 24),
+              sliver: SliverList.list(
+                children: [
+                  _FarePanel(meter: meter, compact: compact),
+                  gap,
+                  _Facts(meter: meter),
+                  gap,
+                  _MainButtons(
+                    meter: meter,
+                    onStart: onStart,
+                    onStop: onStop,
+                    onResume: onResume,
+                  ),
+                  const SizedBox(height: 10),
+                  const _WhoPays(),
+                  SizedBox(height: bottom + 10),
+                  _Details(meter: meter, onDiscard: onDiscard),
+                ],
               ),
             ),
-          ),
+          ],
         ),
-        Text(
-          _caption(context.watch<BarkadaProvider>()),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: colors.ink,
-            fontFeatures: AppTheme.tabular,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-/// Before the trip: what it will cost. During: what it's made of.
-class _TripLine extends StatelessWidget {
+/// The grab handle; stays put while the rest scrolls under it.
+class _Handle extends SliverPersistentHeaderDelegate {
+  _Handle(this.color, this.dark);
+  final Color color;
+  final bool dark;
+
+  @override
+  double get minExtent => 24;
+  @override
+  double get maxExtent => 24;
+
+  @override
+  Widget build(BuildContext context, double shrink, bool overlaps) => ColoredBox(
+    color: color,
+    child: Align(
+      alignment: const Alignment(0, -0.2),
+      child: Container(
+        width: 36,
+        height: 5,
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF454D5E) : const Color(0xFFCDD2DB),
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  bool shouldRebuild(_Handle old) => old.color != color;
+}
+
+/// The fare, on the app's one rich surface.
+class _FarePanel extends StatelessWidget {
   final MeterProvider meter;
-  final Print colors;
-  const _TripLine({required this.meter, required this.colors});
+  final bool compact;
+  const _FarePanel({required this.meter, required this.compact});
+
+  bool get _finding => meter.isRunning && meter.lastUpdateTime == null;
+
+  bool get _lost =>
+      meter.isRunning &&
+      !_finding &&
+      meter.currentSpeed >= TripCalculator.waitingSpeedThreshold &&
+      DateTime.now().difference(meter.lastUpdateTime!).inSeconds > 20;
+
+  /// What the number means right now, or why it isn't moving.
+  String _caption(BarkadaProvider barkada) {
+    if (_finding) return 'It starts counting when GPS is found';
+    if (_lost) return 'The fare catches up when GPS is back';
+    final p = meter.activePreset;
+    if (barkada.riding) {
+      final n = barkada.count;
+      return p.perPassenger
+          ? '${money(meter.totalFare * n)} for all $n of you'
+          : '${money(meter.totalFare / n)} each for $n';
+    }
+    final off = meter.discountEnabled ? ', 20% off' : '';
+    if (meter.isRunning || meter.canResumeTrip) {
+      return p.isFuelBased
+          ? 'Gas at ${rate(meter.gasPricePerLiter)} per liter$off'
+          : '${rate(p.ratePerKm)} per km$off';
+    }
+    return '${p.includedKm > 0 ? 'Minimum fare' : 'Starting fare'}'
+        '${p.perPassenger ? ', each passenger' : ''}$off';
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final preset = meter.activePreset;
-    final started = meter.isRunning || meter.canResumeTrip;
+    final fare = meter.totalFare.toStringAsFixed(2);
+    final live = meter.isRunning && !_finding && !_lost;
+    final state = _finding
+        ? 'Finding GPS'
+        : _lost
+        ? 'No GPS'
+        : meter.isRunning
+        ? 'Live'
+        : meter.canResumeTrip
+        ? 'Paused'
+        : 'Ready';
+    final small = text.labelMedium?.copyWith(color: NavyPanel.soft);
 
-    Widget cell(String value, String unit) => Text.rich(
-      TextSpan(
-        text: value,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-        children: [
-          TextSpan(
-            text: ' $unit',
-            style: const TextStyle(fontWeight: FontWeight.w500),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.panel),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.navy.withValues(alpha: 0.22),
+            blurRadius: 20,
+            spreadRadius: -4,
+            offset: const Offset(0, 9),
           ),
         ],
       ),
-      style: text.titleMedium?.copyWith(
-        color: colors.ink,
-        fontSize: 18,
-        fontFeatures: AppTheme.tabular,
-      ),
-    );
-
-    return Container(
-      constraints: BoxConstraints(
-        minHeight: MediaQuery.textScalerOf(context).scale(50),
-      ),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(color: colors.ink, width: 1.5),
-        ),
-      ),
-      child: started
-          ? FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  cell(meter.distanceKm.toStringAsFixed(2), 'km'),
-                  const SizedBox(width: 26),
-                  cell('${meter.tripDuration?.inMinutes ?? 0}', 'min'),
-                  if (preset.waitingPerMinute > 0) ...[
-                    const SizedBox(width: 26),
-                    cell(
-                      '${meter.waitingMinutes.floor()}',
-                      'min waiting',
-                    ),
-                  ],
-                ],
-              ),
-            )
-          : Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Text(
-                preset.rateLine(
-                  base: meter.baseFare,
-                  gasPrice: meter.gasPricePerLiter,
-                  kmPerLiter: meter.kmPerLiter,
+      child: NavyPanel(
+        padding: EdgeInsets.fromLTRB(20, compact ? 13 : 16, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Estimated fare', style: small)),
+                _Lamp(on: live),
+                const SizedBox(width: 7),
+                Text(
+                  state,
+                  style: small?.copyWith(color: Colors.white),
                 ),
-                style: text.bodyMedium?.copyWith(
-                  color: colors.ink,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
+              ],
+            ),
+            SizedBox(height: compact ? 5 : 8),
+            Semantics(
+              label: 'Estimated fare $fare pesos',
+              excludeSemantics: true,
+              child: SizedBox(
+                height: compact ? 56 : 64,
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  // Sized by the box, not by the text setting.
+                  child: MediaQuery.withNoTextScaling(
+                    child: RollingFare(
+                      text: '₱$fare',
+                      style: AppTheme.figure(
+                        compact ? 56 : 64,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
+            const SizedBox(height: 5),
+            Text(
+              _caption(context.watch<BarkadaProvider>()),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium?.copyWith(
+                color: NavyPanel.soft,
+                fontFeatures: AppTheme.tabular,
+              ),
+            ),
+            SizedBox(height: compact ? 9 : 13),
+            RoadGauge(km: meter.distanceKm, live: live),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lit while the fare is being measured.
+class _Lamp extends StatelessWidget {
+  final bool on;
+  const _Lamp({required this.on});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: on ? AppTheme.cyan : const Color(0x80FFFFFF),
+      boxShadow: on
+          ? const [BoxShadow(color: AppTheme.cyan, blurRadius: 9)]
+          : null,
+    ),
+  );
+}
+
+/// Before the trip: what it will cost. During: what it's made of.
+class _Facts extends StatelessWidget {
+  final MeterProvider meter;
+  const _Facts({required this.meter});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = meter.activePreset;
+    final cells = meter.isRunning || meter.canResumeTrip
+        ? [
+            (meter.distanceKm.toStringAsFixed(2), 'km'),
+            ('${meter.tripDuration?.inMinutes ?? 0}', 'min'),
+            if (p.waitingPerMinute > 0)
+              ('${meter.waitingMinutes.floor()}', 'min waiting'),
+          ]
+        : p.rates(
+            base: meter.baseFare,
+            gasPrice: meter.gasPricePerLiter,
+            kmPerLiter: meter.kmPerLiter,
+          );
+
+    Widget fit(Widget child) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: child,
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (value, unit)) in cells.indexed) ...[
+            if (i > 0)
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                indent: 3,
+                endIndent: 3,
+                color: AppTheme.ruleOf(context),
+              ),
+            Expanded(
+              child: MergeSemantics(
+                child: Padding(
+                  padding: EdgeInsets.only(left: i == 0 ? 6 : 16, right: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      fit(
+                        Text(
+                          value,
+                          style: AppTheme.figure(
+                            20,
+                            color: AppTheme.inkOf(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      fit(Text(unit, style: text.labelSmall)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 class _MainButtons extends StatelessWidget {
   final MeterProvider meter;
-  final Print colors;
   final VoidCallback onStart, onStop, onResume;
 
   const _MainButtons({
     required this.meter,
-    required this.colors,
     required this.onStart,
     required this.onStop,
     required this.onResume,
@@ -565,8 +642,8 @@ class _MainButtons extends StatelessWidget {
       return SolidButton(
         label: 'Stop trip',
         icon: CupertinoIcons.stop_fill,
-        fill: AppTheme.stamp,
-        on: Colors.white,
+        fill: AppTheme.dangerFillOf(context),
+        on: AppTheme.dangerOf(context),
         onPressed: onStop,
       );
     }
@@ -574,62 +651,50 @@ class _MainButtons extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: SolidButton(
-              label: 'Resume',
-              fill: colors.ink,
-              on: colors.paper,
-              onPressed: onResume,
-            ),
+            child: SoftButton(label: 'Finish trip', onPressed: onStop),
           ),
           const SizedBox(width: 10),
-          Expanded(
-            child: LineButton(
-              label: 'Finish trip',
-              ink: colors.ink,
-              onPressed: onStop,
-            ),
-          ),
+          Expanded(child: SolidButton(label: 'Resume', onPressed: onResume)),
         ],
       );
     }
-    return SolidButton(
-      label: 'Start trip',
-      fill: colors.ink,
-      on: colors.paper,
-      onPressed: onStart,
-    );
+    return SolidButton(label: 'Start trip', onPressed: onStart);
   }
 }
 
 class _WhoPays extends StatelessWidget {
-  final Print colors;
-  const _WhoPays({required this.colors});
+  const _WhoPays();
 
   @override
   Widget build(BuildContext context) {
     final barkada = context.watch<BarkadaProvider>();
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          InkTabs<bool>(
+    return Row(
+      children: [
+        Expanded(
+          child: Segments<bool>(
             options: const {false: 'Solo', true: 'Barkada'},
             value: barkada.riding,
             onChanged: barkada.setRiding,
-            ink: colors.ink,
           ),
-          const Spacer(),
-          if (barkada.riding)
-            CountStepper(
-              count: barkada.count,
-              min: FareSplit.minRiders,
-              max: FareSplit.maxRiders,
-              noun: 'people',
-              onChanged: barkada.setCount,
-              ink: colors.ink,
-            ),
-        ],
-      ),
+        ),
+        AnimatedSize(
+          duration: AppTheme.motion(context, const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.centerLeft,
+          child: barkada.riding
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: CountStepper(
+                    count: barkada.count,
+                    min: FareSplit.minRiders,
+                    max: FareSplit.maxRiders,
+                    noun: 'people',
+                    onChanged: barkada.setCount,
+                  ),
+                )
+              : const SizedBox(height: 46),
+        ),
+      ],
     );
   }
 }
@@ -637,142 +702,114 @@ class _WhoPays extends StatelessWidget {
 /// Below the fold: how the fare adds up, and what else you may need mid-ride.
 class _Details extends StatelessWidget {
   final MeterProvider meter;
-  final Print colors;
   final VoidCallback onDiscard;
 
-  const _Details({
-    required this.meter,
-    required this.colors,
-    required this.onDiscard,
-  });
+  const _Details({required this.meter, required this.onDiscard});
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final matrix = context.watch<FareMatrixProvider>();
     final b = meter.lastBreakdown;
     final p = meter.activePreset;
-    final ink = colors.ink, rule = colors.rule;
-
-    Widget heading(String s) => Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 4),
-      child: Text(s, style: text.titleLarge?.copyWith(color: ink)),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading('How it adds up'),
-        if (b != null) ...[
-          LedgerRow(
-            p.includedKm > 0
-                ? 'Minimum fare'
-                : p.isFuelBased
-                ? 'Starting fare'
-                : 'Flagdown',
-            money(b.flagdown),
-            note: p.includedKm > 0
-                ? 'Covers the first ${plain(p.includedKm)} km'
-                : null,
-            ink: ink,
-            rule: rule,
-          ),
-          LedgerRow(
-            p.isFuelBased ? 'Gas' : 'Distance',
-            money(b.distanceFare),
-            note: p.isFuelBased
-                ? '${TripCalculator.estimateFuelLiters(distanceKm: meter.distanceKm, kmPerLiter: meter.kmPerLiter).toStringAsFixed(2)} L at ${rate(meter.gasPricePerLiter)}'
-                : '${(meter.distanceKm - p.includedKm).clamp(0, double.infinity).toStringAsFixed(2)} km at ${rate(p.ratePerKm)}',
-            ink: ink,
-            rule: rule,
-          ),
-          if (p.waitingPerMinute > 0)
-            LedgerRow(
-              'Waiting',
-              money(b.waitingFare),
+        Group(
+          title: 'How it adds up',
+          onCard: true,
+          children: [
+            if (b != null) ...[
+              LedgerRow(
+                p.includedKm > 0
+                    ? 'Minimum fare'
+                    : p.isFuelBased
+                    ? 'Starting fare'
+                    : 'Flagdown',
+                money(b.flagdown),
+                note: p.includedKm > 0
+                    ? 'Covers the first ${plain(p.includedKm)} km'
+                    : null,
+              ),
+              LedgerRow(
+                p.isFuelBased ? 'Gas' : 'Distance',
+                money(b.distanceFare),
+                note: p.isFuelBased
+                    ? '${TripCalculator.estimateFuelLiters(distanceKm: meter.distanceKm, kmPerLiter: meter.kmPerLiter).toStringAsFixed(2)} L at ${rate(meter.gasPricePerLiter)}'
+                    : '${(meter.distanceKm - p.includedKm).clamp(0, double.infinity).toStringAsFixed(2)} km at ${rate(p.ratePerKm)}',
+              ),
+              if (p.waitingPerMinute > 0)
+                LedgerRow(
+                  'Waiting',
+                  money(b.waitingFare),
+                  note:
+                      '${meter.waitingMinutes.toStringAsFixed(1)} min at ${rate(p.waitingPerMinute)}',
+                ),
+              if (b.discountAmount > 0)
+                LedgerRow('20% off', '−${money(b.discountAmount)}'),
+            ],
+            SwitchRow(
+              label: 'Senior, PWD or student',
+              note: 'Takes 20% off this fare',
+              value: matrix.discountEnabled,
+              onChanged: (v) {
+                matrix.setDiscountEnabled(v);
+                meter.applyFareMatrix(matrix);
+              },
+            ),
+            if (p.isFuelBased) ...[
+              NumberRow(
+                label: 'Gas price',
+                prefix: '₱',
+                suffix: '/L',
+                value: meter.gasPricePerLiter,
+                onChanged: (v) => meter.gasPricePerLiter = v,
+              ),
+              NumberRow(
+                label: 'Fuel economy',
+                suffix: 'km/L',
+                value: meter.kmPerLiter,
+                onChanged: (v) => meter.kmPerLiter = v,
+              ),
+            ],
+          ],
+        ),
+        Group(
+          title: 'On the road',
+          onCard: true,
+          indent: ActionRow.indent,
+          children: [
+            ActionRow(
+              icon: CupertinoIcons.location,
+              label: 'Share my trip',
               note:
-                  '${meter.waitingMinutes.toStringAsFixed(1)} min at ${rate(p.waitingPerMinute)}',
-              ink: ink,
-              rule: rule,
+                  'Send your location and fare to someone you trust. Not an '
+                  'emergency service.',
+              onTap: () => context.read<SosService>().shareLiveRoute(
+                position: meter.currentPosition,
+                isRunning: meter.isRunning,
+                totalFare: meter.totalFare,
+                distanceKm: meter.distanceKm,
+                presetName: p.sign,
+              ),
             ),
-          if (b.discountAmount > 0)
-            LedgerRow(
-              '20% off',
-              '−${money(b.discountAmount)}',
-              ink: ink,
-              rule: rule,
+            ActionRow(
+              icon: CupertinoIcons.phone,
+              label: 'Call 911',
+              note: 'Philippine national emergency hotline',
+              onTap: () => launchUrl(Uri(scheme: 'tel', path: '911')),
             ),
-        ],
-        SwitchRow(
-          label: 'Senior, PWD or student',
-          note: 'Takes 20% off this fare',
-          value: matrix.discountEnabled,
-          onChanged: (v) {
-            matrix.setDiscountEnabled(v);
-            meter.applyFareMatrix(matrix);
-          },
-          ink: ink,
-          paper: colors.paper,
-          rule: rule,
-        ),
-        if (p.isFuelBased) ...[
-          NumberRow(
-            label: 'Gas price',
-            prefix: '₱',
-            suffix: '/L',
-            value: meter.gasPricePerLiter,
-            onChanged: (v) => meter.gasPricePerLiter = v,
-            ink: ink,
-            rule: rule,
-          ),
-          NumberRow(
-            label: 'Fuel economy',
-            suffix: 'km/L',
-            value: meter.kmPerLiter,
-            onChanged: (v) => meter.kmPerLiter = v,
-            ink: ink,
-            rule: rule,
-          ),
-        ],
-        heading('On the road'),
-        ActionRow(
-          icon: CupertinoIcons.location,
-          label: 'Share my trip',
-          note:
-              'Send your location and fare to someone you trust. Not an '
-              'emergency service.',
-          ink: ink,
-          rule: rule,
-          onTap: () => context.read<SosService>().shareLiveRoute(
-            position: meter.currentPosition,
-            isRunning: meter.isRunning,
-            totalFare: meter.totalFare,
-            distanceKm: meter.distanceKm,
-            presetName: p.sign,
-          ),
-        ),
-        ActionRow(
-          icon: CupertinoIcons.phone,
-          label: 'Call 911',
-          note: 'Philippine national emergency hotline',
-          ink: ink,
-          rule: rule,
-          last: true,
-          onTap: () => launchUrl(Uri(scheme: 'tel', path: '911')),
+          ],
         ),
         if (meter.canResumeTrip)
-          Align(
-            alignment: Alignment.centerLeft,
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
             child: TextButton(
               onPressed: onDiscard,
               style: TextButton.styleFrom(
-                foregroundColor: ink,
-                padding: EdgeInsets.zero,
+                foregroundColor: AppTheme.dangerOf(context),
               ),
-              child: const Text(
-                'Clear this trip',
-                style: TextStyle(decoration: TextDecoration.underline),
-              ),
+              child: const Text('Clear this trip'),
             ),
           ),
       ],

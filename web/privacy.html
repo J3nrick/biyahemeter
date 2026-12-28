@@ -7,19 +7,19 @@
   <meta name="description" content="What Biyahe Meter does with your location and trips.">
   <link rel="icon" type="image/png" href="favicon.png">
   <style>
-    @font-face { font-family: Saira; src: url(assets/assets/fonts/Saira-400.ttf); font-weight: 400; font-display: swap; }
-    @font-face { font-family: Saira; src: url(assets/assets/fonts/Saira-700.ttf); font-weight: 700; font-display: swap; }
-    :root { --page: #fff; --ink: #0F3D34; --rule: #C9D6D0; --paper: #F6D860; --on: #0F3D34; }
-    @media (prefers-color-scheme: dark) { :root { --page: #0A2822; --ink: #E4EFE8; --rule: #2A5147; --paper: #14473C; --on: #F6D860; } }
+    @font-face { font-family: Inter; src: url(assets/assets/fonts/Inter-400.ttf); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Inter; src: url(assets/assets/fonts/Inter-600.ttf); font-weight: 600; font-display: swap; }
+    :root { --page: #F5F6F8; --ink: #121417; --rule: #E5E7EB; --link: #1F4B99; }
+    @media (prefers-color-scheme: dark) { :root { --page: #0E1014; --ink: #F3F4F6; --rule: #2A2F3A; --link: #7AA2E3; } }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.55 Saira, system-ui, sans-serif; }
-    header { background: var(--paper); color: var(--on); }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.55 Inter, system-ui, sans-serif; }
+    header { background: #070F25 radial-gradient(120% 150% at 16% 112%, #163A7C, #0C1F48 42%, #070F25); color: #fff; }
     header div, main { max-width: 42rem; margin: 0 auto; padding: 1.75rem 1.25rem; }
-    header a { color: inherit; font-weight: 700; }
-    h1 { font-size: 2.1rem; line-height: 1.1; margin: .6rem 0 0; text-wrap: balance; }
-    h2 { font-size: 1.3rem; margin: 1.6rem 0 .3rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+    header a { color: inherit; font-weight: 600; }
+    h1 { font-weight: 600; letter-spacing: -.028em; font-size: 2.1rem; line-height: 1.1; margin: .6rem 0 0; text-wrap: balance; }
+    h2 { font-weight: 600; letter-spacing: -.018em; font-size: 1.3rem; margin: 1.6rem 0 .3rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
     p, ul { margin: .5rem 0; } ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
-    a { color: inherit; } a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+    a { color: var(--link); } a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
   </style>
 </head>
 <body>

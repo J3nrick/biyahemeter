@@ -151,9 +151,6 @@ class TripLiveService {
           ? '${meter.waitingMinutes.toStringAsFixed(0)} min waiting'
           : null,
       preset: meter.activePreset.sign,
-      paper: (meter.activePreset.stock.color.toARGB32() & 0xFFFFFF)
-          .toRadixString(16)
-          .padLeft(6, '0'),
     );
   }
 }
@@ -165,16 +162,12 @@ class _TripStatus {
   final String? waiting;
   final String preset;
 
-  /// Ticket paper as RRGGBB, for the Lock Screen card.
-  final String paper;
-
   const _TripStatus({
     required this.fare,
     required this.distance,
     required this.elapsed,
     required this.waiting,
     required this.preset,
-    required this.paper,
   });
 
   String get details => [distance, elapsed, ?waiting].join(', ');
@@ -188,6 +181,5 @@ class _TripStatus {
     'elapsed': elapsed,
     'waiting': waiting ?? '',
     'preset': preset,
-    'paper': paper,
   };
 }

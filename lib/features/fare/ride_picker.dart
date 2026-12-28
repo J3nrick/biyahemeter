@@ -2,83 +2,86 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:biyahe_meter/core/brand/ride_icon.dart';
 import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/widgets/controls.dart';
 import 'package:biyahe_meter/features/fare/fare_matrix_provider.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
 
-/// Opens the pad of tickets to change rides.
+/// Opens the list of rides.
 Future<void> pickRide(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (ctx) => DraggableScrollableSheet(
     expand: false,
-    initialChildSize: 0.92,
-    maxChildSize: 0.92,
+    initialChildSize: 0.94,
+    maxChildSize: 0.94,
     minChildSize: 0.5,
-    builder: (ctx, scroll) => RidePad(
-      controller: scroll,
-      onPicked: () => Navigator.pop(ctx),
-    ),
+    builder: (ctx, scroll) =>
+        RideList(controller: scroll, onPicked: () => Navigator.pop(ctx)),
   ),
 );
 
-/// Every ride as a strip of its own ticket paper, torn from the same pad.
-class RidePad extends StatelessWidget {
+/// Every ride with its rates; the one in use is marked.
+class RideList extends StatelessWidget {
   final ScrollController? controller;
   final VoidCallback onPicked;
 
-  const RidePad({super.key, required this.onPicked, this.controller});
+  const RideList({super.key, required this.onPicked, this.controller});
 
   @override
   Widget build(BuildContext context) {
     final matrix = context.watch<FareMatrixProvider>();
     final text = Theme.of(context).textTheme;
     final width = MediaQuery.sizeOf(context).width;
-    final side = width >= 640 ? (width - 600) / 2 : 20.0;
+    final side = width >= 640 ? (width - 600) / 2 : 16.0;
 
     return ListView(
       controller: controller,
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.fromLTRB(side, 26, side, 28),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(side, 22, side, 16),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
           child: Text('What are you riding?', style: text.headlineMedium),
         ),
-        for (final p in FarePreset.presets)
-          _RideStrip(
-            preset: p,
-            side: side,
-            selected: p.id == matrix.presetId,
-            onTap: () {
-              tapFeedback();
-              matrix.selectPreset(p.id);
-              context.read<MeterProvider>().applyFareMatrix(matrix);
-              onPicked();
-            },
-          ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(side, 18, side, 28),
-          child: const RatesNotice(),
+        Group(
+          indent: 80,
+          // At night the sheet itself is the card, so the list is a step up.
+          onCard: AppTheme.isDark(context),
+          children: [
+            for (final p in FarePreset.presets)
+              _RideRow(
+                preset: p,
+                selected: p.id == matrix.presetId,
+                onTap: () {
+                  tapFeedback();
+                  matrix.selectPreset(p.id);
+                  context.read<MeterProvider>().applyFareMatrix(matrix);
+                  onPicked();
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: RatesNotice(),
         ),
       ],
     );
   }
 }
 
-class _RideStrip extends StatelessWidget {
+class _RideRow extends StatelessWidget {
   final FarePreset preset;
-  final double side;
   final bool selected;
   final VoidCallback onTap;
 
-  const _RideStrip({
+  const _RideRow({
     required this.preset,
-    required this.side,
     required this.selected,
     required this.onTap,
   });
@@ -86,7 +89,7 @@ class _RideStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final print = Print.of(context, preset.stock);
+    final accent = AppTheme.accentOf(context);
     final then = preset.isFuelBased
         ? 'plus gas'
         : 'then ${rate(preset.ratePerKm)}/km';
@@ -96,53 +99,36 @@ class _RideStrip extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       child: Material(
-        color: print.paper,
-        shape: Border(bottom: BorderSide(color: print.rule)),
+        color: selected
+            ? accent.withValues(alpha: AppTheme.isDark(context) ? 0.18 : 0.08)
+            : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(side, 13, side, 13),
+            padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
             child: Row(
               children: [
-                // Punched when it's the one in use.
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? print.ink : null,
-                    border: Border.all(
-                      color: print.ink.withValues(alpha: selected ? 1 : 0.5),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(
-                          CupertinoIcons.checkmark_alt,
-                          size: 17,
-                          color: print.paper,
-                        )
-                      : null,
+                RideIcon(
+                  preset.id,
+                  color: selected ? accent : AppTheme.inkOf(context),
+                  height: 33,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          preset.sign,
-                          style: AppTheme.stencil(24, color: print.ink),
+                      Text(
+                        preset.sign,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: selected ? accent : null,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 1),
                       Text(
                         preset.description,
-                        style: text.bodySmall?.copyWith(
-                          color: print.ink,
-                          height: 1.25,
-                        ),
+                        style: text.bodySmall?.copyWith(height: 1.3),
                       ),
                     ],
                   ),
@@ -153,14 +139,17 @@ class _RideStrip extends StatelessWidget {
                   children: [
                     Text(
                       rate(preset.flagdown),
-                      style: AppTheme.stencil(24, color: print.ink),
+                      style: AppTheme.figure(
+                        19,
+                        color: selected ? accent : AppTheme.inkOf(context),
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       then,
                       style: text.bodySmall?.copyWith(
-                        color: print.ink,
-                        height: 1.25,
+                        height: 1.2,
+                        fontFeatures: AppTheme.tabular,
                       ),
                     ),
                   ],

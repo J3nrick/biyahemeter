@@ -5,20 +5,19 @@ import 'package:biyahe_meter/core/theme/app_theme.dart';
 
 void tapFeedback() => HapticFeedback.selectionClick().ignore();
 
-const _cut = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(Radius.circular(AppTheme.corner)),
+const _round = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppTheme.control)),
 );
 
-/// The one main action on a screen: a solid block of ink.
+/// The one main action on a screen.
 class SolidButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
 
-  /// Block and lettering; the page's ink and paper unless given.
+  /// Button and lettering; the brand blue and white unless given.
   final Color? fill;
   final Color? on;
-  final double height;
 
   const SolidButton({
     super.key,
@@ -27,36 +26,30 @@ class SolidButton extends StatelessWidget {
     this.icon,
     this.fill,
     this.on,
-    this.height = 56,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = fill ?? scheme.primary;
-    final fg = on ?? scheme.onPrimary;
+    final bg = fill ?? AppTheme.actionOf(context);
+    final fg = on ?? Colors.white;
     return FilledButton(
       onPressed: onPressed,
       style: ButtonStyle(
         elevation: const WidgetStatePropertyAll(0),
-        minimumSize: WidgetStatePropertyAll(Size(64, height)),
-        shape: const WidgetStatePropertyAll(_cut),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 54)),
+        shape: const WidgetStatePropertyAll(_round),
         backgroundColor: WidgetStateProperty.resolveWith((s) {
-          if (s.contains(WidgetState.disabled)) return bg.withValues(alpha: 0.3);
-          if (s.contains(WidgetState.pressed)) return Color.lerp(bg, fg, 0.18);
+          if (s.contains(WidgetState.disabled)) return bg.withValues(alpha: 0.4);
+          if (s.contains(WidgetState.pressed)) return Color.lerp(bg, fg, 0.14);
           return bg;
         }),
         foregroundColor: WidgetStatePropertyAll(fg),
-        overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
+        overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.06)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 18),
         ),
         textStyle: WidgetStatePropertyAll(
-          Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontFamily: 'Saira',
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-          ),
+          Theme.of(context).textTheme.labelLarge,
         ),
       ),
       child: _label(label, icon),
@@ -64,41 +57,33 @@ class SolidButton extends StatelessWidget {
   }
 }
 
-/// A second choice next to a [SolidButton]: the same block, only outlined.
-class LineButton extends StatelessWidget {
+/// A second choice next to a [SolidButton]: same size, no colour.
+class SoftButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
-  final Color? ink;
-  final double height;
 
-  const LineButton({
+  /// On the page itself rather than on a white card.
+  final bool onPage;
+
+  const SoftButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
-    this.ink,
-    this.height = 56,
+    this.onPage = false,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final c = ink ?? AppTheme.inkOf(context);
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: c,
-        minimumSize: Size(64, height),
-        side: BorderSide(color: c, width: 1.5),
-        shape: _cut,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontFamily: 'Saira',
-        ),
-      ),
-      child: _label(label, icon),
-    );
-  }
+  Widget build(BuildContext context) => SolidButton(
+    label: label,
+    icon: icon,
+    onPressed: onPressed,
+    fill: onPage && !AppTheme.isDark(context)
+        ? const Color(0xFFE6E9F0)
+        : AppTheme.fillOf(context),
+    on: AppTheme.inkOf(context),
+  );
 }
 
 Widget _label(String label, IconData? icon) {
@@ -107,131 +92,155 @@ Widget _label(String label, IconData? icon) {
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 21),
+      Icon(icon, size: 19),
       const SizedBox(width: 9),
       Flexible(child: text),
     ],
   );
 }
 
-/// A square key with one icon, for the corners of the map.
-class SquareKey extends StatelessWidget {
+/// A round key with one icon, floating over the map.
+class RoundKey extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-  final Color fill;
-  final Color ink;
 
-  const SquareKey({
+  const RoundKey({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    required this.fill,
-    required this.ink,
   });
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: () {
-      tapFeedback();
-      onPressed();
-    },
-    icon: Icon(icon, size: 22),
-    style: IconButton.styleFrom(
-      foregroundColor: ink,
-      backgroundColor: fill,
-      fixedSize: const Size.square(48),
-      shape: _cut,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      boxShadow: AppTheme.liftOf(context),
+    ),
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: () {
+        tapFeedback();
+        onPressed();
+      },
+      icon: Icon(icon, size: 21),
+      style: IconButton.styleFrom(
+        foregroundColor: AppTheme.inkOf(context),
+        backgroundColor: AppTheme.cardOf(context),
+        fixedSize: const Size.square(46),
+        shape: const CircleBorder(),
+      ),
     ),
   );
 }
 
-/// Words to choose between; the chosen one is underlined with a thick stroke.
-class InkTabs<T> extends StatelessWidget {
+/// One of a few, side by side; the marker slides to the chosen one.
+class Segments<T> extends StatelessWidget {
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onChanged;
-  final Color? ink;
 
-  /// Share the full width instead of sitting together at the left.
-  final bool spread;
+  /// On the page itself rather than on a white card.
+  final bool onPage;
 
-  const InkTabs({
+  const Segments({
     super.key,
     required this.options,
     required this.value,
     required this.onChanged,
-    this.ink,
-    this.spread = false,
+    this.onPage = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = ink ?? AppTheme.inkOf(context);
-    final style = Theme.of(context).textTheme.titleMedium;
-    Widget tab(T key, String label) {
-      final on = key == value;
-      return Semantics(
-        button: true,
-        selected: on,
-        inMutuallyExclusiveGroup: true,
-        child: InkWell(
-          onTap: () {
-            if (on) return;
-            tapFeedback();
-            onChanged(key);
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-            child: Align(
-              alignment: spread ? Alignment.center : Alignment.centerLeft,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: IntrinsicWidth(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      style: style?.copyWith(
-                        color: on ? c : c.withValues(alpha: 0.72),
+    final style = Theme.of(context).textTheme.titleSmall;
+    final dark = AppTheme.isDark(context);
+    final keys = options.keys.toList();
+    final at = keys.indexOf(value);
+    final move = AppTheme.motion(context, const Duration(milliseconds: 220));
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: onPage && !dark
+            ? const Color(0xFFE6E9F0)
+            : AppTheme.fillOf(context),
+        borderRadius: BorderRadius.circular(AppTheme.control),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: move,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(
+                keys.length < 2 ? 0 : at / (keys.length - 1) * 2 - 1,
+                0,
+              ),
+              child: FractionallySizedBox(
+                widthFactor: 1 / keys.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF3B4354) : Colors.white,
+                    borderRadius: BorderRadius.circular(AppTheme.control - 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.navy.withValues(alpha: 0.12),
+                        blurRadius: 5,
+                        offset: const Offset(0, 1),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    AnimatedContainer(
-                      duration: AppTheme.motion(
-                        context,
-                        const Duration(milliseconds: 160),
-                      ),
-                      height: 4,
-                      color: on ? c : c.withValues(alpha: 0),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-    }
-
-    final tabs = [
-      for (final e in options.entries)
-        spread ? Expanded(child: tab(e.key, e.value)) : tab(e.key, e.value),
-    ];
-    return Row(
-      mainAxisSize: spread ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        for (final (i, t) in tabs.indexed) ...[
-          if (i > 0 && !spread) const SizedBox(width: 20),
-          t,
+          Row(
+            children: [
+              for (final MapEntry(:key, value: label) in options.entries)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: key == value,
+                    inMutuallyExclusiveGroup: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (key == value) return;
+                        tapFeedback();
+                        onChanged(key);
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        child: Center(
+                          heightFactor: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: AnimatedDefaultTextStyle(
+                                duration: move,
+                                style: style!.copyWith(
+                                  color: key == value
+                                      ? AppTheme.inkOf(context)
+                                      : AppTheme.mutedOf(context),
+                                ),
+                                child: Text(label, maxLines: 1),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -241,10 +250,12 @@ class CountStepper extends StatelessWidget {
   final int count;
   final int min, max;
   final ValueChanged<int> onChanged;
-  final Color? ink;
 
   /// What is being counted, for screen readers: "people".
   final String noun;
+
+  /// On the navy panel.
+  final bool onNavy;
 
   const CountStepper({
     super.key,
@@ -253,12 +264,13 @@ class CountStepper extends StatelessWidget {
     required this.max,
     required this.onChanged,
     required this.noun,
-    this.ink,
+    this.onNavy = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = ink ?? AppTheme.inkOf(context);
+    final c = onNavy ? Colors.white : AppTheme.inkOf(context);
+    final fill = onNavy ? const Color(0x24FFFFFF) : AppTheme.fillOf(context);
     Widget key(IconData icon, String label, int next) => IconButton(
       tooltip: label,
       onPressed: next < min || next > max
@@ -270,13 +282,11 @@ class CountStepper extends StatelessWidget {
       style: IconButton.styleFrom(
         foregroundColor: c,
         disabledForegroundColor: c.withValues(alpha: 0.3),
-        fixedSize: const Size.square(44),
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(AppTheme.corner),
-          ),
-          side: BorderSide(color: c.withValues(alpha: 0.45), width: 1.5),
-        ),
+        backgroundColor: fill,
+        disabledBackgroundColor: fill,
+        fixedSize: const Size.square(46),
+        padding: EdgeInsets.zero,
+        shape: _round,
       ),
       icon: Icon(icon, size: 18),
     );
@@ -286,12 +296,12 @@ class CountStepper extends StatelessWidget {
       children: [
         key(CupertinoIcons.minus, 'Fewer $noun', count - 1),
         SizedBox(
-          width: 44,
+          width: 42,
           child: Text(
             '$count',
             textAlign: TextAlign.center,
             semanticsLabel: '$count $noun',
-            style: AppTheme.stencil(24, color: c),
+            style: AppTheme.figure(21, color: c),
           ),
         ),
         key(CupertinoIcons.plus, 'More $noun', count + 1),
@@ -300,76 +310,105 @@ class CountStepper extends StatelessWidget {
   }
 }
 
-/// A line of a printed form: name on the left, value on the right, rule under.
+/// Rows that belong together: one card, a hairline between them.
+class Group extends StatelessWidget {
+  final String? title;
+  final List<Widget> children;
+
+  /// Inside a white sheet rather than on the page.
+  final bool onCard;
+
+  /// Where the hairlines start; past the icon when rows have one.
+  final double indent;
+
+  const Group({
+    super.key,
+    required this.children,
+    this.title,
+    this.onCard = false,
+    this.indent = 16,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (title != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 26, 4, 10),
+          child: Text(title!, style: Theme.of(context).textTheme.titleLarge),
+        ),
+      Material(
+        color: onCard ? AppTheme.fillOf(context) : AppTheme.cardOf(context),
+        borderRadius: BorderRadius.circular(AppTheme.group),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in children.indexed) ...[
+              if (i > 0)
+                Padding(
+                  padding: EdgeInsets.only(left: indent),
+                  child: Divider(
+                    color: onCard && AppTheme.isDark(context)
+                        ? const Color(0xFF343B4A)
+                        : AppTheme.ruleOf(context),
+                  ),
+                ),
+              row,
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+const _rowPad = EdgeInsets.symmetric(horizontal: 16, vertical: 11);
+
+Widget _names(BuildContext context, String label, String? note, {Color? ink}) {
+  final text = Theme.of(context).textTheme;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(label, style: text.titleMedium?.copyWith(color: ink)),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Text(note, style: text.bodySmall),
+        ),
+    ],
+  );
+}
+
+/// Name on the left, amount on the right.
 class LedgerRow extends StatelessWidget {
   final String label;
   final String value;
   final String? note;
-  final Color? ink;
-  final Color? rule;
-  final bool strong;
-  final bool last;
 
-  const LedgerRow(
-    this.label,
-    this.value, {
-    super.key,
-    this.note,
-    this.ink,
-    this.rule,
-    this.strong = false,
-    this.last = false,
-  });
+  const LedgerRow(this.label, this.value, {super.key, this.note});
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final c = ink ?? AppTheme.inkOf(context);
-    final style = (strong ? text.titleMedium : text.bodyLarge)?.copyWith(
-      color: c,
-      height: 1.25,
-    );
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: last
-            ? null
-            : BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: rule ?? AppTheme.ruleOf(context)),
-                ),
-              ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: style),
-                  if (note != null)
-                    Text(
-                      note!,
-                      style: text.bodySmall?.copyWith(
-                        color: ink == null ? null : c.withValues(alpha: 0.8),
-                      ),
-                    ),
-                ],
-              ),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: _rowPad,
+      child: Row(
+        children: [
+          Expanded(child: _names(context, label, note)),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppTheme.tabular,
             ),
-            const SizedBox(width: 12),
-            Text(
-              value,
-              style: style?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontFeatures: AppTheme.tabular,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// A row that goes somewhere or does something.
@@ -379,9 +418,6 @@ class ActionRow extends StatelessWidget {
   final String? note;
   final Widget? trailing;
   final VoidCallback? onTap;
-  final Color? ink;
-  final Color? rule;
-  final bool last;
 
   const ActionRow({
     super.key,
@@ -390,56 +426,37 @@ class ActionRow extends StatelessWidget {
     this.note,
     this.trailing,
     this.onTap,
-    this.ink,
-    this.rule,
-    this.last = false,
   });
 
+  /// Lines up the group's hairlines with the words.
+  static const indent = 52.0;
+
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final c = ink ?? AppTheme.inkOf(context);
-    return InkWell(
-      onTap: onTap == null
-          ? null
-          : () {
-              tapFeedback();
-              onTap!();
-            },
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: last
-            ? null
-            : BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: rule ?? AppTheme.ruleOf(context)),
-                ),
-              ),
-        child: Row(
-          children: [
-            SizedBox(width: 36, child: Icon(icon, size: 23, color: c)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: text.titleMedium?.copyWith(color: c)),
-                  if (note != null)
-                    Text(
-                      note!,
-                      style: text.bodySmall?.copyWith(
-                        color: ink == null ? null : c.withValues(alpha: 0.8),
-                      ),
-                    ),
-                ],
-              ),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap == null
+        ? null
+        : () {
+            tapFeedback();
+            onTap!();
+          },
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 54),
+      padding: _rowPad,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Icon(icon, size: 22, color: AppTheme.accentOf(context)),
             ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          ],
-        ),
+          ),
+          Expanded(child: _names(context, label, note)),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class SwitchRow extends StatelessWidget {
@@ -447,10 +464,6 @@ class SwitchRow extends StatelessWidget {
   final String? note;
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final Color? ink;
-  final Color? paper;
-  final Color? rule;
-  final bool last;
 
   const SwitchRow({
     super.key,
@@ -458,69 +471,84 @@ class SwitchRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.note,
-    this.ink,
-    this.paper,
-    this.rule,
-    this.last = false,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final c = ink ?? AppTheme.inkOf(context);
-    final p = paper ?? Theme.of(context).colorScheme.surface;
-    return MergeSemantics(
-      child: InkWell(
-        onTap: onChanged == null
-            ? null
-            : () {
-                tapFeedback();
-                onChanged!(!value);
-              },
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: last
-              ? null
-              : BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: rule ?? AppTheme.ruleOf(context)),
-                  ),
-                ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: text.titleMedium?.copyWith(color: c)),
-                    if (note != null)
-                      Text(
-                        note!,
-                        style: text.bodySmall?.copyWith(
-                          color: ink == null ? null : c.withValues(alpha: 0.8),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              CupertinoSwitch(
-                value: value,
-                onChanged: onChanged,
-                activeTrackColor: c,
-                inactiveTrackColor: c.withValues(alpha: 0.28),
-                thumbColor: p,
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: onChanged == null
+          ? null
+          : () {
+              tapFeedback();
+              onChanged!(!value);
+            },
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 54),
+        padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
+        child: Row(
+          children: [
+            Expanded(child: _names(context, label, note)),
+            const SizedBox(width: 12),
+            CupertinoSwitch(
+              value: value,
+              onChanged: onChanged,
+              activeTrackColor: AppTheme.actionOf(context),
+              inactiveTrackColor: AppTheme.isDark(context)
+                  ? const Color(0xFF454D5E)
+                  : const Color(0xFFCDD2DB),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// Type a number straight into the form; saved as it's typed.
+/// Where you type: a quiet box that lights up blue while in use.
+class FieldBox extends StatefulWidget {
+  final Widget child;
+  final double? width;
+  final VoidCallback? onTap;
+
+  const FieldBox({super.key, required this.child, this.width, this.onTap});
+
+  @override
+  State<FieldBox> createState() => _FieldBoxState();
+}
+
+class _FieldBoxState extends State<FieldBox> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (v) => setState(() => _on = v),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: AppTheme.motion(context, const Duration(milliseconds: 140)),
+        height: 44,
+        width: widget.width,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: AppTheme.isDark(context)
+              ? const Color(0xFF2C3240)
+              : const Color(0xFFEDF0F5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: _on ? AppTheme.accentOf(context) : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
+/// Type a number straight into the row; saved as it's typed.
 class NumberRow extends StatefulWidget {
   final String label;
   final String? note;
@@ -531,8 +559,6 @@ class NumberRow extends StatefulWidget {
 
   /// Zero is allowed (a base fare can be free; a gas price can't).
   final bool allowZero;
-  final Color? ink;
-  final Color? rule;
   final Widget? below;
 
   const NumberRow({
@@ -544,8 +570,6 @@ class NumberRow extends StatefulWidget {
     this.prefix = '',
     this.suffix = '',
     this.allowZero = false,
-    this.ink,
-    this.rule,
     this.below,
   });
 
@@ -590,98 +614,61 @@ class _NumberRowState extends State<NumberRow> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final c = widget.ink ?? AppTheme.inkOf(context);
-    final unit = text.bodyMedium?.copyWith(color: c.withValues(alpha: 0.8));
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: widget.rule ?? AppTheme.ruleOf(context)),
-        ),
-      ),
+    final unit = text.bodyMedium?.copyWith(color: AppTheme.mutedOf(context));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.label,
-                      style: text.titleMedium?.copyWith(color: c),
-                    ),
-                    if (widget.note != null)
-                      Text(
-                        widget.note!,
-                        style: text.bodySmall?.copyWith(
-                          color: widget.ink == null
-                              ? null
-                              : c.withValues(alpha: 0.8),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              Expanded(child: _names(context, widget.label, widget.note)),
               const SizedBox(width: 12),
-              GestureDetector(
+              FieldBox(
+                width: 124,
                 onTap: _focus.requestFocus,
-                child: Container(
-                  height: 44,
-                  width: 132,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: c.withValues(alpha: 0.45),
-                      width: 1.5,
-                    ),
-                    borderRadius: BorderRadius.circular(AppTheme.corner),
-                  ),
-                  child: Row(
-                    children: [
-                      if (widget.prefix.isNotEmpty)
-                        Text(widget.prefix, style: unit),
-                      Expanded(
-                        child: Semantics(
-                          label: widget.label,
-                          child: TextField(
-                            controller: _text,
-                            focusNode: _focus,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d{0,4}\.?\d{0,2}'),
-                              ),
-                            ],
-                            textAlign: TextAlign.center,
-                            style: text.titleMedium?.copyWith(
-                              color: c,
-                              fontFeatures: AppTheme.tabular,
-                            ),
-                            cursorColor: c,
-                            decoration: const InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                            ),
-                            onChanged: (s) {
-                              final v = double.tryParse(s);
-                              if (v == null || (v <= 0 && !widget.allowZero)) {
-                                return;
-                              }
-                              widget.onChanged(v);
-                            },
-                            onSubmitted: (_) => _focus.unfocus(),
-                            onTapOutside: (_) => _focus.unfocus(),
+                child: Row(
+                  children: [
+                    if (widget.prefix.isNotEmpty)
+                      Text(widget.prefix, style: unit),
+                    Expanded(
+                      child: Semantics(
+                        label: widget.label,
+                        child: TextField(
+                          controller: _text,
+                          focusNode: _focus,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d{0,4}\.?\d{0,2}'),
+                            ),
+                          ],
+                          textAlign: TextAlign.center,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabular,
+                          ),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                          ),
+                          onChanged: (s) {
+                            final v = double.tryParse(s);
+                            if (v == null || (v <= 0 && !widget.allowZero)) {
+                              return;
+                            }
+                            widget.onChanged(v);
+                          },
+                          onSubmitted: (_) => _focus.unfocus(),
+                          onTapOutside: (_) => _focus.unfocus(),
                         ),
                       ),
-                      if (widget.suffix.isNotEmpty)
-                        Text(widget.suffix, style: unit),
-                    ],
-                  ),
+                    ),
+                    if (widget.suffix.isNotEmpty)
+                      Text(widget.suffix, style: unit),
+                  ],
                 ),
               ),
             ],
