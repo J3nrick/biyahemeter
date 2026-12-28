@@ -10,6 +10,7 @@ import 'package:biyahe_meter/core/theme/app_theme.dart';
 import 'package:biyahe_meter/core/theme/stock.dart';
 import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/widgets/punched_ticket.dart';
+import 'package:biyahe_meter/features/meter/widgets/rolling_fare.dart';
 
 /// The finished trip as a printed ticket: punched for every kilometre, with
 /// the route's shape (no map, no coordinates) and a tear-off stub. This is also
@@ -81,8 +82,8 @@ class TripCard extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        money(trip.totalFare),
+                      child: RollingFare(
+                        text: money(trip.totalFare),
                         style: AppTheme.stencil(78, color: ink),
                       ),
                     ),

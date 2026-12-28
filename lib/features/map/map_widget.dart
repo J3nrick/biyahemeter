@@ -307,15 +307,16 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                 Uri.parse('https://www.openstreetmap.org/copyright'),
                 mode: LaunchMode.externalApplication,
               ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+              child: Container(
+                margin: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+                color: casing.withValues(alpha: 0.78),
                 child: Text(
                   '© OpenStreetMap contributors',
                   style: TextStyle(
                     fontSize: 12,
-                    height: 1,
+                    height: 1.1,
                     color: AppTheme.inkOf(context),
-                    shadows: [Shadow(color: casing, blurRadius: 3)],
                   ),
                 ),
               ),

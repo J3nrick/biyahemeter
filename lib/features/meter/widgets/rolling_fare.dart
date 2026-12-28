@@ -26,6 +26,11 @@ class RollingFare extends StatelessWidget {
   /// Keyed by position from the right so ₱9.99 → ₱10.00 keeps the decimals
   /// aligned and only adds a slot on the left.
   Widget _slot(String c, int fromRight, Duration duration) {
+    // The widest digit fixes the slot, so the row never jitters. Set a little
+    // tight: the lettering has room built in on both sides.
+    final widest = style.copyWith(
+      letterSpacing: (style.fontSize ?? 14) * -0.055,
+    );
     if (!RegExp(r'\d').hasMatch(c)) {
       return KeyedSubtree(
         key: ValueKey(fromRight),
@@ -50,8 +55,7 @@ class RollingFare extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // The widest digit fixes the slot, so the row never jitters.
-          Opacity(opacity: 0, child: Text('8', style: style)),
+          Opacity(opacity: 0, child: Text('8', style: widest)),
           AnimatedSwitcher(
             duration: duration,
             switchInCurve: Curves.easeOutCubic,
