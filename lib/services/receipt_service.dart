@@ -1,112 +1,161 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:biyahe_meter/core/brand/logo_paths.dart';
+import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
+import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/features/split/fare_split.dart';
 
 class ReceiptService {
+  static const _ink = PdfColor.fromInt(0xFF0F3D34);
+  static const _muted = PdfColor.fromInt(0xFF4A6A62);
+  static const _rule = PdfColor.fromInt(0xFFC9D6D0);
+
+  /// One A5 page: the ticket on top, the arithmetic under it.
   Future<Uint8List> buildPdfBytes(TripRecord trip) async {
-    final doc = pw.Document();
-    final dateFmt = DateFormat('MMM d, yyyy');
-    final timeFmt = DateFormat('h:mm a');
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: 'PHP ');
+    Future<pw.Font> font(String f) async =>
+        pw.Font.ttf(await rootBundle.load('assets/fonts/$f.ttf'));
+    final stencil = await font('SairaStencilOne');
+    final doc = pw.Document(
+      title: 'Biyahe Meter trip',
+      theme: pw.ThemeData.withFont(
+        base: await font('Saira-400'),
+        bold: await font('Saira-700'),
+      ),
+    );
+    final day = DateFormat('MMMM d, yyyy');
+    final time = DateFormat('h:mm a');
+    final paper = PdfColor.fromInt(
+      FarePreset.stockOf(trip.presetName).color.toARGB32(),
+    );
+    const side = pw.EdgeInsets.symmetric(horizontal: 34);
 
     doc.addPage(
       pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+        pageFormat: PdfPageFormat.a5,
+        margin: pw.EdgeInsets.zero,
+        build: (context) => pw.DefaultTextStyle(
+          style: const pw.TextStyle(color: _ink, fontSize: 11),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text(
-                'BiyaheMeter PH',
-                style: pw.TextStyle(
-                  fontSize: 24,
-                  fontWeight: pw.FontWeight.bold,
+              pw.Container(
+                color: paper,
+                padding: const pw.EdgeInsets.fromLTRB(34, 30, 34, 24),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SvgImage(svg: _logoSvg, height: 40),
+                    pw.SizedBox(height: 26),
+                    pw.Text(
+                      FarePreset.signOf(trip.presetName),
+                      style: pw.TextStyle(font: stencil, fontSize: 18),
+                    ),
+                    pw.Text(
+                      money(trip.totalFare),
+                      style: pw.TextStyle(font: stencil, fontSize: 54),
+                    ),
+                    pw.Text(
+                      '${day.format(trip.startedAt)}, '
+                      '${time.format(trip.startedAt)} to '
+                      '${time.format(trip.endedAt)}',
+                      style: const pw.TextStyle(fontSize: 12),
+                    ),
+                  ],
                 ),
               ),
-              pw.SizedBox(height: 4),
-              pw.Text('Fare estimate. Not an official receipt.'),
-              pw.Divider(),
-              _row('Date', dateFmt.format(trip.startedAt)),
-              _row('Start', timeFmt.format(trip.startedAt)),
-              _row('End', timeFmt.format(trip.endedAt)),
-              _row(
-                'Duration',
-                '${trip.duration.inMinutes} min ${trip.duration.inSeconds % 60}s',
-              ),
-              _row('Preset', trip.presetName),
               pw.SizedBox(height: 12),
-              pw.Text(
-                'Trip Metrics',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              ),
-              _row('Distance', '${trip.distanceKm.toStringAsFixed(2)} km'),
-              _row(
-                'Avg Speed',
-                '${trip.averageSpeedKmh.toStringAsFixed(1)} km/h',
-              ),
-              _row('Waiting', '${trip.waitingMinutes.toStringAsFixed(1)} min'),
-              pw.SizedBox(height: 12),
-              pw.Text(
-                'Fare Breakdown',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              ),
-              _row('Flagdown', money.format(trip.baseFare)),
-              _row('Distance Fare', money.format(trip.distanceFare)),
-              _row('Waiting Fare', money.format(trip.waitingFare)),
-              if (trip.discountApplied)
-                _row(
-                  'Discount (${trip.discountPercent.toStringAsFixed(0)}%)',
-                  '- ${money.format(trip.discountAmount)}',
+              pw.Padding(
+                padding: side,
+                child: pw.Column(
+                  children: [
+                    _row('Distance', '${trip.distanceKm.toStringAsFixed(2)} km'),
+                    _row(
+                      'Time',
+                      '${trip.duration.inMinutes} min '
+                          '${trip.duration.inSeconds % 60} s',
+                    ),
+                    _row(
+                      'Waiting',
+                      '${trip.waitingMinutes.toStringAsFixed(1)} min',
+                    ),
+                    pw.SizedBox(height: 14),
+                    _row('Starting fare', money(trip.baseFare)),
+                    _row('Distance', money(trip.distanceFare)),
+                    _row('Waiting', money(trip.waitingFare)),
+                    if (trip.discountApplied)
+                      _row(
+                        '${trip.discountPercent.toStringAsFixed(0)}% off',
+                        '-${money(trip.discountAmount)}',
+                      ),
+                    _row('Total', money(trip.totalFare), bold: true),
+                    if (trip.startPoint != null && trip.endPoint != null) ...[
+                      pw.SizedBox(height: 14),
+                      _row(
+                        'From',
+                        '${trip.startLat!.toStringAsFixed(5)}, '
+                            '${trip.startLng!.toStringAsFixed(5)}',
+                      ),
+                      _row(
+                        'To',
+                        '${trip.endLat!.toStringAsFixed(5)}, '
+                            '${trip.endLng!.toStringAsFixed(5)}',
+                      ),
+                    ],
+                  ],
                 ),
-              pw.Divider(),
-              _row('TOTAL', money.format(trip.totalFare), bold: true),
-              pw.SizedBox(height: 16),
-              if (trip.startPoint != null)
-                _row(
-                  'Start GPS',
-                  '${trip.startLat!.toStringAsFixed(5)}, ${trip.startLng!.toStringAsFixed(5)}',
-                ),
-              if (trip.endPoint != null)
-                _row(
-                  'End GPS',
-                  '${trip.endLat!.toStringAsFixed(5)}, ${trip.endLng!.toStringAsFixed(5)}',
-                ),
+              ),
               pw.Spacer(),
-              pw.Text(
-                'Generated by BiyaheMeter PH · For passenger reference only',
-                style: const pw.TextStyle(
-                  fontSize: 10,
-                  color: PdfColors.grey700,
+              pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(34, 0, 34, 26),
+                child: pw.Text(
+                  'A fare estimate made with Biyahe Meter for the passenger’s '
+                  'own records. Not an official receipt.',
+                  style: const pw.TextStyle(fontSize: 9, color: _muted),
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
 
     return doc.save();
   }
 
+  static String get _logoSvg {
+    final b = LogoPaths.bounds;
+    final d = [
+      LogoPaths.road,
+      for (final l in LogoPaths.letters) l.d,
+      for (final m in LogoPaths.meter) m.d,
+    ];
+    return '<svg xmlns="http://www.w3.org/2000/svg" '
+        'viewBox="${b.left} ${b.top} ${b.width} ${b.height}">'
+        '<g fill="#0F3D34">'
+        '${[for (final p in d) '<path d="$p"/>'].join()}'
+        '${[for (final (x, y, w, h) in LogoPaths.dashes) '<rect x="${x - w / 2}" y="${y - h / 2}" width="$w" height="$h"/>'].join()}'
+        '</g></svg>';
+  }
+
   pw.Widget _row(String label, String value, {bool bold = false}) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 3),
+    final style = pw.TextStyle(
+      fontWeight: bold ? pw.FontWeight.bold : null,
+      fontSize: bold ? 14 : 11,
+    );
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(vertical: 5),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: _rule, width: 0.7)),
+      ),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(label),
-          pw.Text(
-            value,
-            style: bold
-                ? pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)
-                : null,
-          ),
+          pw.Text(label, style: style),
+          pw.Text(value, style: style),
         ],
       ),
     );
@@ -124,7 +173,7 @@ class ReceiptService {
             name: 'biyahemeter_${trip.id}.pdf',
           ),
         ],
-        subject: 'BiyaheMeter PH Trip Receipt',
+        subject: 'Biyahe Meter trip',
         text: _summaryText(trip),
       ),
     );
@@ -133,7 +182,6 @@ class ReceiptService {
   /// Shares the rendered trip card. `XFile.fromData` works on web too, and the
   /// caption leaves out GPS coordinates since cards get posted publicly.
   Future<void> shareImage(TripRecord trip, Uint8List png) async {
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -143,10 +191,11 @@ class ReceiptService {
             name: 'biyahemeter_trip_${trip.id}.png',
           ),
         ],
-        subject: 'BiyaheMeter PH Trip',
+        subject: 'My ride',
         text:
-            'My trip with Biyahe Meter: ${money.format(trip.totalFare)} · '
-            '${trip.distanceKm.toStringAsFixed(1)} km',
+            'My ride: ${money(trip.totalFare)} for '
+            '${trip.distanceKm.toStringAsFixed(1)} km, measured with '
+            'Biyahe Meter',
       ),
     );
   }
@@ -156,18 +205,18 @@ class ReceiptService {
 
   /// The message for the group chat. No GPS coordinates.
   String splitText(TripRecord trip, FareSplit split, {String payTo = ''}) {
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
     final result = split.of(trip.bill);
     final payer = split.nameOf(split.payer);
     final buf = StringBuffer()
       ..writeln('Hatian sa biyahe 🚕')
       ..writeln(
-        '${trip.presetName} · ${trip.distanceKm.toStringAsFixed(1)} km · '
+        '${FarePreset.signOf(trip.presetName)}, '
+        '${trip.distanceKm.toStringAsFixed(1)} km, '
         '${DateFormat('MMM d, h:mm a').format(trip.endedAt)}',
       )
-      ..write('Total: ${money.format(result.toPay)}');
+      ..write('Total: ${money(result.toPay)}');
     if (split.extras > 0) {
-      buf.write(' (with ${money.format(split.extras)} toll/parking/tip)');
+      buf.write(' (with ${money(split.extras)} toll/parking/tip)');
     }
     buf.write('\n\n');
     for (var i = 0; i < split.riders.length; i++) {
@@ -180,7 +229,7 @@ class ReceiptService {
         if (r.settled && i != split.payer) 'settled ✅',
       ];
       buf.writeln(
-        '• ${split.nameOf(i)}: ${money.format(result.shares[i])}'
+        '• ${split.nameOf(i)}: ${money(result.shares[i])}'
         '${notes.isEmpty ? '' : ' (${notes.join(', ')})'}',
       );
     }
@@ -193,27 +242,22 @@ class ReceiptService {
     await SharePlus.instance.share(
       ShareParams(
         text: _summaryText(trip),
-        subject: 'BiyaheMeter PH Trip Summary',
+        subject: 'My ride',
       ),
     );
   }
 
-  Future<void> previewPdf(TripRecord trip) async {
-    final bytes = await buildPdfBytes(trip);
-    await Printing.layoutPdf(onLayout: (_) async => bytes);
-  }
-
   String _summaryText(TripRecord trip) {
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
     final buf = StringBuffer()
-      ..writeln('BiyaheMeter PH — Trip Summary')
-      ..writeln('Preset: ${trip.presetName}')
       ..writeln(
-        'When: ${DateFormat('MMM d, yyyy h:mm a').format(trip.startedAt)}',
+        '${FarePreset.signOf(trip.presetName)}: ${money(trip.totalFare)}',
       )
-      ..writeln('Distance: ${trip.distanceKm.toStringAsFixed(2)} km')
-      ..writeln('Waiting: ${trip.waitingMinutes.toStringAsFixed(1)} min')
-      ..writeln('Fare: ${money.format(trip.totalFare)}');
+      ..writeln(DateFormat('MMM d, yyyy, h:mm a').format(trip.startedAt))
+      ..writeln(
+        '${trip.distanceKm.toStringAsFixed(2)} km, '
+        '${trip.duration.inMinutes} min, '
+        '${trip.waitingMinutes.toStringAsFixed(0)} min waiting',
+      );
     if (trip.startPoint != null && trip.endPoint != null) {
       buf.writeln(
         'Route: https://www.google.com/maps/dir/?api=1'
@@ -221,6 +265,7 @@ class ReceiptService {
         '&destination=${trip.endLat},${trip.endLng}',
       );
     }
+    buf.write('Estimated with Biyahe Meter');
     return buf.toString();
   }
 }

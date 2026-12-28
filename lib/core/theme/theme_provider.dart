@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
+/// Day, night, or whatever the phone is set to (the default).
 class ThemeProvider extends ChangeNotifier {
-  static const _key = 'dark_mode';
+  static const _key = 'theme_mode';
+
+  /// Older versions only stored on/off.
+  static const _oldKey = 'dark_mode';
+
+  ThemeProvider([this._store]) {
+    final saved = ThemeMode.values.asNameMap()[_store?.get(_key)];
+    final old = _store?.get(_oldKey);
+    _mode =
+        saved ??
+        (old is bool
+            ? (old ? ThemeMode.dark : ThemeMode.light)
+            : ThemeMode.system);
+  }
+
   final Box<dynamic>? _store;
-  bool _isDarkMode;
+  late ThemeMode _mode;
 
-  /// Remembers the last choice; the first launch follows the phone.
-  ThemeProvider([this._store])
-    : _isDarkMode =
-          _store?.get(_key) as bool? ??
-          WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-              Brightness.dark;
+  ThemeMode get mode => _mode;
 
-  bool get isDarkMode => _isDarkMode;
-
-  void toggleTheme() {
-    _isDarkMode = !_isDarkMode;
-    _store?.put(_key, _isDarkMode);
+  void setMode(ThemeMode mode) {
+    if (_mode == mode) return;
+    _mode = mode;
+    _store?.put(_key, mode.name);
     notifyListeners();
   }
 }

@@ -6,16 +6,42 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:biyahe_meter/core/theme/app_theme.dart';
-import 'package:biyahe_meter/core/theme/theme_provider.dart';
+import 'package:biyahe_meter/core/theme/stock.dart';
+import 'package:biyahe_meter/core/widgets/controls.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
-import 'package:biyahe_meter/features/meter/widgets/premium_buttons.dart';
 import 'package:biyahe_meter/services/map_cache_service.dart';
 
-/// The logo's cyan (the road bar), used for the live end of the route.
-const _routeCyan = Color(0xFF38BDF8);
+/// OpenStreetMap's own colours fight with the ticket, so the tiles are printed
+/// in one ink: mostly grey by day, dark green at night. Works on the same
+/// tiles, on the phone.
+abstract final class _MapInk {
+  static const _r = 0.2126, _g = 0.7152, _b = 0.0722;
+
+  /// Keeps a fifth of the colour, so parks and water still tell apart.
+  static const day = ColorFilter.matrix([
+    _r * .78 + .20, _g * .78, _b * .78, 0, 6, //
+    _r * .78, _g * .78 + .20, _b * .78, 0, 9, //
+    _r * .78, _g * .78, _b * .78 + .20, 0, 6, //
+    0, 0, 0, 1, 0,
+  ]);
+
+  /// Light areas go dark and dark lettering goes light.
+  static const night = ColorFilter.matrix([
+    -_r * .92, -_g * .92, -_b * .92, 0, 238, //
+    -_r * .86, -_g * .86, -_b * .86, 0, 252, //
+    -_r * .87, -_g * .87, -_b * .87, 0, 246, //
+    0, 0, 0, 1, 0,
+  ]);
+}
 
 class MapWidget extends StatefulWidget {
-  const MapWidget({super.key});
+  /// Height of whatever covers the bottom of the map (the fare ticket).
+  final double bottomInset;
+
+  /// The ticket's colours, shared by the map's own button.
+  final Print colors;
+
+  const MapWidget({super.key, required this.bottomInset, required this.colors});
 
   @override
   State<MapWidget> createState() => _MapWidgetState();
@@ -167,12 +193,13 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final meter = context.watch<MeterProvider>();
-    final isDarkMode = context.watch<ThemeProvider>().isDarkMode;
+    final isDark = AppTheme.isDark(context);
     final mapCache = context.watch<MapCacheService>();
     final markerPosition = meter.currentPosition ?? _initialPosition;
     final initialCenter =
         _initialPosition ?? meter.currentPosition ?? _defaultCenter;
-    final topInset = MediaQuery.of(context).padding.top;
+    final ink = isDark ? widget.colors.ink : Print.bottle;
+    final casing = isDark ? const Color(0xFF0A2822) : Colors.white;
 
     return Stack(
       fit: StackFit.expand,
@@ -185,6 +212,9 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
               initialZoom: 15.0,
               minZoom: 3.0,
               maxZoom: 19.0,
+              backgroundColor: isDark
+                  ? const Color(0xFF123128)
+                  : const Color(0xFFE9EDE9),
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
@@ -196,53 +226,30 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
             ),
             children: [
               // OpenStreetMap tiles only (Esri tiles need an ArcGIS licence).
-              // Dark mode darkens the same tiles on-device.
               // shortcut: OSM's public tile servers allow only light use per
               // https://operations.osmfoundation.org/policies/tiles/ — move to
               // Apple Maps (planned) or a keyed provider before heavy traffic.
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                tileBuilder: isDarkMode ? darkModeTileBuilder : null,
-                userAgentPackageName: 'ph.biyahemeter.app',
-                maxZoom: 19,
-                panBuffer: 1,
-                keepBuffer: 3,
-                tileProvider: mapCache.createTileProvider(),
+              ColorFiltered(
+                colorFilter: isDark ? _MapInk.night : _MapInk.day,
+                child: TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'ph.biyahemeter.app',
+                  maxZoom: 19,
+                  panBuffer: 1,
+                  keepBuffer: 3,
+                  tileProvider: mapCache.createTileProvider(),
+                ),
               ),
 
-              // Attribution required by the OpenStreetMap licence (ODbL).
-              RichAttributionWidget(
-                showFlutterMapAttribution: false,
-                attributions: [
-                  TextSourceAttribution(
-                    'OpenStreetMap contributors',
-                    onTap: () => launchUrl(
-                      Uri.parse('https://www.openstreetmap.org/copyright'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                ],
-              ),
-
-              // Tracked route: a soft glow under a line that brightens from
-              // where the trip began to where the car is now.
               if (meter.routePoints.length >= 2)
                 PolylineLayer(
                   polylines: [
                     Polyline(
                       points: meter.routePoints,
-                      strokeWidth: 16,
-                      color: _routeCyan.withValues(alpha: 0.18),
-                    ),
-                    Polyline(
-                      points: meter.routePoints,
-                      strokeWidth: 5.5,
-                      borderStrokeWidth: 1.5,
-                      borderColor: Colors.white.withValues(alpha: 0.85),
-                      gradientColors: [
-                        Theme.of(context).colorScheme.primary,
-                        _routeCyan,
-                      ],
+                      strokeWidth: 7,
+                      color: ink,
+                      borderStrokeWidth: 3,
+                      borderColor: casing,
                     ),
                   ],
                 ),
@@ -257,28 +264,29 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
                       height: 18,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: casing,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 4,
-                          ),
+                          border: Border.all(color: ink, width: 4),
                         ),
                       ),
                     ),
                   ],
                 ),
 
-              // Live GPS marker puck
               if (markerPosition != null)
                 MarkerLayer(
                   markers: [
                     Marker(
                       point: markerPosition,
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      child: _GpsPuck(isFollowing: _isFollowing),
+                      width: 64,
+                      height: 64,
+                      child: _GpsPuck(
+                        live: meter.isRunning,
+                        ink: ink,
+                        fill: isDark
+                            ? const Color(0xFF0A2822)
+                            : widget.colors.paper,
+                      ),
                     ),
                   ],
                 ),
@@ -286,191 +294,68 @@ class _MapWidgetState extends State<MapWidget> with TickerProviderStateMixin {
           ),
         ),
 
-        // ── Right-side map controls: zoom + re-center ──
+        // Credit required by the OpenStreetMap licence (ODbL), kept in view
+        // just above the ticket.
+        Positioned(
+          left: 0,
+          bottom: widget.bottomInset,
+          child: Semantics(
+            link: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => launchUrl(
+                Uri.parse('https://www.openstreetmap.org/copyright'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                child: Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1,
+                    color: AppTheme.inkOf(context),
+                    shadows: [Shadow(color: casing, blurRadius: 3)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Only when you've moved the map away.
         Positioned(
           right: 12,
-          top: topInset + 12,
-          child: SafeArea(
-            left: false,
-            bottom: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      PremiumIconButton(
-                        tooltip: 'Zoom in',
-                        icon: Icons.add_rounded,
-                        onPressed: () {
-                          final currentZoom = _mapController.camera.zoom;
-                          final nextZoom = (currentZoom + 1.0).clamp(3.0, 19.0);
-                          _animateMapMove(
-                            _mapController.camera.center,
-                            nextZoom,
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 6),
-                      PremiumIconButton(
-                        tooltip: 'Zoom out',
-                        icon: Icons.remove_rounded,
-                        onPressed: () {
-                          final currentZoom = _mapController.camera.zoom;
-                          final nextZoom = (currentZoom - 1.0).clamp(3.0, 19.0);
-                          _animateMapMove(
-                            _mapController.camera.center,
-                            nextZoom,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                PremiumIconButton(
-                  tooltip: _isFollowing
-                      ? 'Following your location'
-                      : 'Recenter on my location',
-                  icon: _isFollowing
-                      ? Icons.my_location_rounded
-                      : Icons.location_searching_rounded,
-                  active: _isFollowing,
-                  onPressed: _recenter,
-                ),
-                const SizedBox(height: 10),
-                PremiumIconButton(
-                  tooltip: 'Reset trip totals',
-                  icon: Icons.refresh_rounded,
-                  danger: true,
-                  haptic: AppHaptic.medium,
-                  onPressed: () => _confirmResetTrip(context),
-                ),
-              ],
+          bottom: widget.bottomInset + 12,
+          child: AnimatedSwitcher(
+            duration: AppTheme.motion(
+              context,
+              const Duration(milliseconds: 160),
             ),
+            child: _isFollowing
+                ? const SizedBox.shrink()
+                : SquareKey(
+                    icon: Icons.my_location_rounded,
+                    tooltip: 'Back to my location',
+                    onPressed: _recenter,
+                    fill: Print.bottle,
+                    ink: widget.colors.ink == Print.bottle
+                        ? widget.colors.paper
+                        : widget.colors.ink,
+                  ),
           ),
         ),
       ],
     );
   }
-
-  Future<void> _confirmResetTrip(BuildContext context) async {
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        final muted = AppTheme.mutedOf(sheetContext);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppTheme.borderOf(sheetContext)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: muted.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    'Reset trip?',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'This clears fare, distance, waiting time, and the route path.',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                  ),
-                  const SizedBox(height: 18),
-                  Pressable(
-                    onPressed: () => Navigator.pop(sheetContext, true),
-                    semanticLabel: 'Confirm reset trip',
-                    haptic: AppHaptic.heavy,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppTheme.dangerOf(sheetContext),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        'Reset trip',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Pressable(
-                    onPressed: () => Navigator.pop(sheetContext, false),
-                    semanticLabel: 'Cancel reset',
-                    haptic: AppHaptic.selection,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: AppTheme.borderOf(sheetContext),
-                        ),
-                      ),
-                      child: Text(
-                        'Cancel',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-    if (confirmed == true && context.mounted) {
-      context.read<MeterProvider>().resetTrip();
-    }
-  }
 }
 
-/// Pulsing GPS location puck with smooth breathing radar halo.
+/// You are here. Rings out once every two seconds while a trip is measured.
 class _GpsPuck extends StatefulWidget {
-  final bool isFollowing;
+  final bool live;
+  final Color ink, fill;
 
-  const _GpsPuck({required this.isFollowing});
+  const _GpsPuck({required this.live, required this.ink, required this.fill});
 
   @override
   State<_GpsPuck> createState() => _GpsPuckState();
@@ -478,77 +363,70 @@ class _GpsPuck extends StatefulWidget {
 
 class _GpsPuckState extends State<_GpsPuck>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController;
+  late final _ping = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  );
 
   @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_GpsPuck old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.live && !MediaQuery.disableAnimationsOf(context)) {
+      if (!_ping.isAnimating) _ping.repeat();
+    } else {
+      _ping
+        ..stop()
+        ..value = 0;
+    }
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
+    _ping.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(painter: _PuckPainter(_ping, widget.ink, widget.fill)),
+  );
+}
 
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _pulseController,
-        builder: (context, child) {
-          final progress = _pulseController.value;
-          final waveRadius = 14.0 + (progress * 16.0);
-          final waveOpacity = (1.0 - progress).clamp(0.0, 1.0) * 0.45;
+class _PuckPainter extends CustomPainter {
+  _PuckPainter(this.ping, this.ink, this.fill) : super(repaint: ping);
 
-          return Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Outer pulsing radar wave (when following)
-                if (widget.isFollowing)
-                  Container(
-                    width: waveRadius * 2,
-                    height: waveRadius * 2,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: primaryColor.withValues(alpha: waveOpacity),
-                    ),
-                  ),
+  final Animation<double> ping;
+  final Color ink, fill;
 
-                // Crisp high-contrast location dot with white border & glow
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: primaryColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: [
-                      BoxShadow(
-                        color: primaryColor.withValues(alpha: 0.5),
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final t = ping.value;
+    if (t > 0) {
+      canvas.drawCircle(
+        c,
+        13 + 18 * Curves.easeOut.transform(t),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = ink.withValues(alpha: 1 - t),
+      );
+    }
+    canvas
+      ..drawCircle(c, 13, Paint()..color = ink)
+      ..drawCircle(c, 7, Paint()..color = fill);
   }
+
+  @override
+  bool shouldRepaint(_PuckPainter old) => old.ink != ink || old.fill != fill;
 }

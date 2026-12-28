@@ -14,14 +14,14 @@ class SosService {
     required String presetName,
   }) async {
     final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
-    final stamp = DateFormat('h:mm:ss a').format(DateTime.now());
-    final status = isRunning ? 'LIVE TRIP' : 'IDLE / PAUSED';
+    final stamp = DateFormat('h:mm a').format(DateTime.now());
+    final status = isRunning ? 'On the way' : 'Not moving';
 
     final buffer = StringBuffer()
-      ..writeln('Biyahe Meter — Trip share')
+      ..writeln('My trip on Biyahe Meter')
       ..writeln('Status: $status')
       ..writeln('Time: $stamp')
-      ..writeln('Preset: $presetName')
+      ..writeln('Ride: $presetName')
       ..writeln('Fare so far: ${money.format(totalFare)}')
       ..writeln('Distance: ${distanceKm.toStringAsFixed(2)} km');
 
@@ -32,7 +32,7 @@ class SosService {
         ..writeln('GPS: $lat, $lng')
         ..writeln('Map: https://www.google.com/maps?q=$lat,$lng');
     } else {
-      buffer.writeln('GPS: unavailable — enable location and retry.');
+      buffer.writeln('GPS: not available right now.');
     }
 
     buffer

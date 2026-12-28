@@ -1,267 +1,134 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:biyahe_meter/core/theme/stock.dart';
 
-/// BiyaheMeter design tokens — light & dark.
-/// Business logic must never hardcode these; use Theme.of(context).
-class AppTheme {
-  AppTheme._();
+/// Look of the app: a printed form (plain page, ruled lines, one ink) that
+/// carries coloured tickets. See [Stock] and [Print] for the tickets.
+///
+/// Square-cut on purpose: paper has corners. Only controls are eased by
+/// [corner] so they still read as something to press.
+abstract final class AppTheme {
+  static const corner = 5.0;
 
-  // ── Brand tokens (legacy aliases kept for existing callers) ──
-  static const Color gold = Color(0xFFFFB800);
-  static const Color cardBg = Color(0x33FFFFFF);
-  static const Color cardBorder = Color(0x22FFFFFF);
+  static const _pageLight = Color(0xFFFFFFFF);
+  static const _pageDark = Color(0xFF0A2822);
+  static const _inkDark = Color(0xFFE4EFE8);
 
-  // ── Light palette (restrained: neutrals + one accent + danger) ──
-  static const Color lightBackground = Color(0xFFF5F6F8);
-  static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightAccent = Color(0xFF1F4B99);
-  static const Color lightSuccess = Color(0xFF1F4B99); // aligned with accent
-  static const Color lightWarning = Color(0xFF5B6472); // neutral, not amber
-  static const Color lightDanger = Color(0xFFB42318);
-  static const Color lightOnSurface = Color(0xFF121417);
-  static const Color lightOnSurfaceMuted = Color(0xFF636A77); // ≥4.5:1 on bg
-  static const Color lightBorder = Color(0xFFE5E7EB);
-  // ≥3:1 against surfaces, for checkbox/radio outlines.
-  static const Color lightControlBorder = Color(0xFF868FA0);
+  static const _mutedLight = Color(0xFF4A6A62);
+  static const _mutedDark = Color(0xFF9DBBB0);
 
-  // ── Dark palette ──
-  static const Color darkBackground = Color(0xFF0E1014);
-  static const Color darkCard = Color(0xFF181B22);
-  static const Color darkAccent = Color(0xFF7AA2E3);
-  static const Color darkSuccess = Color(0xFF7AA2E3); // aligned with accent
-  static const Color darkWarning = Color(0xFF9AA3B2); // neutral
-  static const Color darkDanger = Color(0xFFE35D5D);
-  static const Color darkOnSurface = Color(0xFFF3F4F6);
-  static const Color darkOnSurfaceMuted = Color(0xFF9CA3AF);
-  static const Color darkBorder = Color(0xFF2A2F3A);
-  static const Color darkControlBorder = Color(0xFF6B7385);
+  static const _ruleLight = Color(0xFFC9D6D0);
+  static const _ruleDark = Color(0xFF2A5147);
 
-  static TextTheme _textTheme(Brightness brightness) {
-    final base = brightness == Brightness.dark ? darkOnSurface : lightOnSurface;
-    final muted =
-        brightness == Brightness.dark ? darkOnSurfaceMuted : lightOnSurfaceMuted;
+  /// Rubber-stamp red: stop, and things you can't undo. Nothing else.
+  static const stamp = Color(0xFFC2331D);
+  static const _stampOnDark = Color(0xFFFF9480);
 
-    return TextTheme(
-      displayLarge: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 40,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -1.2,
-        color: base,
-        height: 1.05,
-      ),
-      displayMedium: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 32,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.8,
-        color: base,
-        height: 1.1,
-      ),
-      headlineLarge: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-        color: base,
-      ),
-      headlineMedium: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        color: base,
-      ),
-      titleLarge: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: base,
-      ),
-      titleMedium: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: base,
-      ),
-      titleSmall: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: base,
-      ),
-      bodyLarge: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        color: base,
-        height: 1.45,
-      ),
-      bodyMedium: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: base,
-        height: 1.4,
-      ),
-      bodySmall: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: muted,
-        height: 1.35,
-      ),
-      labelLarge: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.2,
-        color: base,
-      ),
-      labelMedium: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.3,
-        color: muted,
-      ),
-      labelSmall: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.1,
-        color: muted,
-      ),
-    );
-  }
+  static bool isDark(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark;
 
-  /// Orbitron for fare / meter numerals with HIG tabular figures.
-  static TextStyle fareStyle({
-    required Brightness brightness,
-    double fontSize = 40,
-    FontWeight fontWeight = FontWeight.w700,
-    Color? color,
+  static Color inkOf(BuildContext c) => Theme.of(c).colorScheme.onSurface;
+  static Color mutedOf(BuildContext c) => isDark(c) ? _mutedDark : _mutedLight;
+  static Color ruleOf(BuildContext c) => isDark(c) ? _ruleDark : _ruleLight;
+  static Color dangerOf(BuildContext c) => isDark(c) ? _stampOnDark : stamp;
+
+  /// [d], or nothing at all when the phone asks for less motion.
+  static Duration motion(BuildContext c, Duration d) =>
+      MediaQuery.disableAnimationsOf(c) ? Duration.zero : d;
+
+  /// Stencil lettering, as on the sides of jeepneys and in the app's logo.
+  /// For amounts and ride names; too heavy for sentences.
+  static TextStyle stencil(double size, {Color? color}) => TextStyle(
+    fontFamily: 'Saira Stencil One',
+    fontSize: size,
+    height: 1,
+    color: color,
+  );
+
+  static const tabular = [FontFeature.tabularFigures()];
+
+  static final ThemeData lightTheme = _build(
+    Brightness.light,
+    page: _pageLight,
+    ink: Print.bottle,
+    muted: _mutedLight,
+    rule: _ruleLight,
+    danger: stamp,
+    accent: Print.bottle,
+    onAccent: Colors.white,
+  );
+
+  static final ThemeData darkTheme = _build(
+    Brightness.dark,
+    page: _pageDark,
+    ink: _inkDark,
+    muted: _mutedDark,
+    rule: _ruleDark,
+    danger: _stampOnDark,
+    accent: Stock.yellow.color,
+    onAccent: Print.bottle,
+  );
+
+  static ThemeData _build(
+    Brightness brightness, {
+    required Color page,
+    required Color ink,
+    required Color muted,
+    required Color rule,
+    required Color danger,
+    required Color accent,
+    required Color onAccent,
   }) {
-    final fallback =
-        brightness == Brightness.dark ? darkOnSurface : lightOnSurface;
-    return TextStyle(
-      fontFamily: 'Orbitron',
-      // Orbitron has no ₱; without this the web build downloads a font for it.
-      fontFamilyFallback: const ['Inter'],
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      letterSpacing: -0.8,
-      height: 1.0,
-      color: color ?? fallback,
-      fontFeatures: const [FontFeature.tabularFigures()],
+    TextStyle t(double size, FontWeight w, double height, [Color? c]) =>
+        TextStyle(fontSize: size, fontWeight: w, height: height, color: c ?? ink);
+
+    final text = TextTheme(
+      headlineMedium: t(28, FontWeight.w700, 1.15),
+      titleLarge: t(21, FontWeight.w700, 1.2),
+      titleMedium: t(17, FontWeight.w600, 1.3),
+      titleSmall: t(15, FontWeight.w600, 1.3),
+      bodyLarge: t(17, FontWeight.w400, 1.45),
+      bodyMedium: t(15, FontWeight.w400, 1.45),
+      bodySmall: t(14, FontWeight.w400, 1.4, muted),
+      labelLarge: t(17, FontWeight.w600, 1.2),
+      labelMedium: t(14, FontWeight.w500, 1.2),
+      labelSmall: t(13, FontWeight.w500, 1.2, muted),
     );
-  }
 
+    final scheme = ColorScheme(
+      brightness: brightness,
+      primary: accent,
+      onPrimary: onAccent,
+      secondary: accent,
+      onSecondary: onAccent,
+      error: danger,
+      onError: page,
+      surface: page,
+      onSurface: ink,
+      onSurfaceVariant: muted,
+      outline: muted,
+      outlineVariant: rule,
+      surfaceTint: Colors.transparent,
+      surfaceContainerHighest: Color.lerp(page, ink, 0.08),
+    );
 
-  static Color successOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkSuccess
-          : lightSuccess;
-
-  static Color warningOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkWarning
-          : lightWarning;
-
-  static Color dangerOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkDanger
-          : lightDanger;
-
-  static Color mutedOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkOnSurfaceMuted
-          : lightOnSurfaceMuted;
-
-  static Color borderOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkBorder
-          : lightBorder;
-
-  /// [base] normally; zero when the OS/browser asks for reduced motion.
-  static Duration motion(BuildContext context, Duration base) =>
-      MediaQuery.disableAnimationsOf(context) ? Duration.zero : base;
-
-  /// Outline for unselected checkboxes; dividers are too faint for controls.
-  static Color controlBorderOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkControlBorder
-          : lightControlBorder;
-
-  static List<BoxShadow> softShadow(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
-        blurRadius: 16,
-        offset: const Offset(0, 6),
-      ),
-    ];
-  }
-
-  static ThemeData get lightTheme {
-    final scheme = ColorScheme.light(
-      primary: lightAccent,
-      onPrimary: Colors.white,
-      secondary: lightSuccess,
-      onSecondary: Colors.white,
-      tertiary: lightWarning,
-      error: lightDanger,
-      onError: Colors.white,
-      surface: lightCard,
-      onSurface: lightOnSurface,
-      surfaceContainerHighest: const Color(0xFFE8ECF4),
-      outline: lightBorder,
-      outlineVariant: const Color(0xFFCBD5E1),
+    const square = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(corner)),
     );
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
-      brightness: Brightness.light,
+      brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: lightBackground,
-      cardColor: lightCard,
-      dividerColor: lightBorder,
-      textTheme: _textTheme(Brightness.light),
-      iconTheme: const IconThemeData(color: lightOnSurface, size: 22),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-      ),
-      appBarTheme: AppBarTheme(
-        scrolledUnderElevation: 0,
-        backgroundColor: lightBackground,
-        foregroundColor: lightOnSurface,
-        elevation: 0,
-        centerTitle: true,
-        titleTextStyle: TextStyle(
-        fontFamily: 'Inter',
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: lightOnSurface,
-        ),
-      ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return lightOnSurfaceMuted;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return lightAccent;
-          return lightBorder;
-        }),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: lightCard,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-      ),
+      scaffoldBackgroundColor: page,
+      canvasColor: page,
+      fontFamily: 'Saira',
+      textTheme: text,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: ink.withValues(alpha: 0.07),
+      hoverColor: ink.withValues(alpha: 0.04),
+      focusColor: ink.withValues(alpha: 0.10),
+      dividerTheme: DividerThemeData(color: rule, thickness: 1, space: 1),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -271,77 +138,63 @@ class AppTheme {
           TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
         },
       ),
-    );
-  }
-
-  static ThemeData get darkTheme {
-    final scheme = ColorScheme.dark(
-      primary: darkAccent,
-      onPrimary: darkBackground,
-      secondary: darkSuccess,
-      onSecondary: darkBackground,
-      tertiary: darkWarning,
-      error: darkDanger,
-      onError: Colors.white,
-      surface: darkCard,
-      onSurface: darkOnSurface,
-      surfaceContainerHighest: const Color(0xFF252A36),
-      outline: darkBorder,
-      outlineVariant: const Color(0xFF3A4254),
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Inter',
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: darkBackground,
-      cardColor: darkCard,
-      dividerColor: darkBorder,
-      textTheme: _textTheme(Brightness.dark),
-      iconTheme: const IconThemeData(color: darkOnSurface, size: 22),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-      ),
       appBarTheme: AppBarTheme(
-        scrolledUnderElevation: 0,
-        backgroundColor: darkBackground,
-        foregroundColor: darkOnSurface,
+        backgroundColor: page,
+        foregroundColor: ink,
         elevation: 0,
-        centerTitle: true,
-        titleTextStyle: TextStyle(
-        fontFamily: 'Inter',
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: darkOnSurface,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: text.titleLarge?.copyWith(fontFamily: 'Saira'),
+        shape: Border(bottom: BorderSide(color: rule)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: page,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(),
+        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: page,
+        elevation: 0,
+        shape: square,
+        titleTextStyle: text.titleLarge?.copyWith(fontFamily: 'Saira'),
+        contentTextStyle: text.bodyMedium?.copyWith(fontFamily: 'Saira'),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: ink,
+        contentTextStyle: text.titleSmall?.copyWith(
+          fontFamily: 'Saira',
+          color: page,
+        ),
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: square,
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: ink,
+          minimumSize: const Size(44, 44),
+          textStyle: text.titleSmall?.copyWith(fontFamily: 'Saira'),
+          shape: square,
         ),
       ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return darkOnSurfaceMuted;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return darkAccent;
-          return darkBorder;
-        }),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: ink,
+        selectionColor: ink.withValues(alpha: 0.2),
+        selectionHandleColor: ink,
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: darkCard,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+      cupertinoOverrideTheme: CupertinoThemeData(
+        brightness: brightness,
+        primaryColor: ink,
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-        },
+      sliderTheme: SliderThemeData(
+        trackHeight: 3,
+        activeTrackColor: ink,
+        inactiveTrackColor: rule,
+        thumbColor: ink,
+        overlayColor: ink.withValues(alpha: 0.12),
       ),
+      visualDensity: VisualDensity.standard,
     );
   }
 }

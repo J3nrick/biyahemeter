@@ -67,7 +67,7 @@ class HistoryProvider extends ChangeNotifier {
     await SharePlus.instance.share(
       ShareParams(
         text: csv,
-        subject: 'BiyaheMeter PH Trip Log CSV',
+        subject: 'Biyahe Meter trips (CSV)',
       ),
     );
   }

@@ -9,8 +9,6 @@ import 'package:biyahe_meter/core/models/trip_record.dart';
 import 'package:biyahe_meter/features/meter/widgets/trip_card.dart';
 
 void main() {
-  const fare = TextStyle(fontSize: 38, color: Colors.white);
-
   final trip = TripRecord(
     id: 't1',
     startedAt: DateTime(2026, 11, 5, 8, 0),
@@ -61,7 +59,7 @@ void main() {
               width: 360,
               child: RepaintBoundary(
                 key: key,
-                child: TripCard(trip: trip, route: r, fareStyle: fare),
+                child: TripCard(trip: trip, route: r),
               ),
             ),
           ),
@@ -83,7 +81,7 @@ void main() {
             width: 360,
             child: RepaintBoundary(
               key: key,
-              child: TripCard(trip: trip, route: route, fareStyle: fare),
+              child: TripCard(trip: trip, route: route),
             ),
           ),
         ),

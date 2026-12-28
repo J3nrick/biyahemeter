@@ -3,128 +3,145 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:biyahe_meter/core/brand/brand_mark.dart';
+import 'package:biyahe_meter/core/models/fare_preset.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
+import 'package:biyahe_meter/core/theme/app_theme.dart';
+import 'package:biyahe_meter/core/theme/stock.dart';
+import 'package:biyahe_meter/core/utils/money.dart';
+import 'package:biyahe_meter/core/widgets/punched_ticket.dart';
 
-/// The branded, shareable picture of a finished trip: the route's shape (no
-/// map tiles, no coordinates), the fare, and the trip stats.
+/// The finished trip as a printed ticket: punched for every kilometre, with
+/// the route's shape (no map, no coordinates) and a tear-off stub. This is also
+/// the picture that gets shared, so it looks the same day and night.
 class TripCard extends StatelessWidget {
   final TripRecord trip;
   final List<LatLng> route;
 
-  /// The meter's fare font (AppTheme.fareStyle), passed in like RollingFare's.
-  final TextStyle fareStyle;
+  const TripCard({super.key, required this.trip, this.route = const []});
 
-  const TripCard({
-    super.key,
-    required this.trip,
-    required this.route,
-    required this.fareStyle,
-  });
-
-  static const _cyan = Color(0xFF38BDF8);
+  static const _stub = 76.0;
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
+    final stock = FarePreset.stockOf(trip.presetName);
+    const ink = Print.bottle;
     final mins = trip.duration.inMinutes;
-    const label = TextStyle(color: Colors.white60, fontSize: 12);
-    const stat = TextStyle(
-      color: Colors.white,
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
+    const small = TextStyle(
+      color: ink,
+      fontFamily: 'Saira',
+      fontSize: 14,
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      fontFeatures: AppTheme.tabular,
     );
+    final facts = [
+      '${trip.distanceKm.toStringAsFixed(2)} km',
+      mins > 0 ? '$mins min' : '${trip.duration.inSeconds} s',
+      if (trip.waitingMinutes >= 1)
+        '${trip.waitingMinutes.toStringAsFixed(0)} min waiting',
+    ];
 
-    Widget statCol(String name, String value) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(name, style: label),
-        const SizedBox(height: 2),
-        Text(value, style: stat),
-      ],
-    );
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        // Same navy as the splash, so the card reads as the brand.
-        gradient: const RadialGradient(
-          center: Alignment(-0.3, -0.6),
-          radius: 1.4,
-          colors: [Color(0xFF0C1B3E), Color(0xFF060D20), Color(0xFF020409)],
-          stops: [0.0, 0.6, 1.0],
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Image.asset(
-                'assets/images/logo_dark_hd.png',
-                height: 24,
-                semanticLabel: 'Biyahe Meter',
+    return MediaQuery.withNoTextScaling(
+      child: PunchedTicket(
+        km: trip.distanceKm,
+        colors: Print(stock.color, ink),
+        stub: _stub,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: PunchLayout.height),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    FarePreset.signOf(trip.presetName),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.stencil(22, color: ink),
+                  ),
+                  if (route.length >= 2)
+                    SizedBox(
+                      height: 140,
+                      child: CustomPaint(
+                        painter: RouteShapePainter(
+                          route,
+                          ink: ink,
+                          paper: stock.color,
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 18),
+                  SizedBox(
+                    height: 74,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        money(trip.totalFare),
+                        style: AppTheme.stencil(78, color: ink),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 20,
+                    children: [
+                      for (final f in facts)
+                        Text(
+                          f,
+                          style: small.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                ],
               ),
-              const Spacer(),
-              Text(
-                DateFormat('MMM d · h:mm a').format(trip.endedAt),
-                style: label,
-              ),
-            ],
-          ),
-          if (route.length >= 2) ...[
-            const SizedBox(height: 14),
+            ),
             SizedBox(
-              height: 120,
-              width: double.infinity,
-              child: CustomPaint(painter: RouteShapePainter(route)),
+              height: _stub,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    const BrandMark(height: 34, color: ink),
+                    const Spacer(),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          DateFormat('MMM d, h:mm a').format(trip.endedAt),
+                          style: small,
+                        ),
+                        const Text('Estimate, not a receipt', style: small),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
-          const SizedBox(height: 14),
-          Text(money.format(trip.totalFare), style: fareStyle),
-          const SizedBox(height: 4),
-          Text(
-            trip.presetName,
-            style: const TextStyle(color: _cyan, fontSize: 13),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: statCol(
-                  'Distance',
-                  '${trip.distanceKm.toStringAsFixed(1)} km',
-                ),
-              ),
-              Expanded(
-                child: statCol(
-                  'Time',
-                  mins > 0 ? '$mins min' : '${trip.duration.inSeconds}s',
-                ),
-              ),
-              Expanded(
-                child: statCol(
-                  'Avg speed',
-                  '${trip.averageSpeedKmh.toStringAsFixed(0)} km/h',
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Draws the route fitted into the box with its real proportions: a glow, a
-/// line that brightens toward the end, and start/end dots.
+/// Draws the route fitted into the box with its real proportions.
 @visibleForTesting
 class RouteShapePainter extends CustomPainter {
   final List<LatLng> route;
+  final Color ink, paper;
 
-  RouteShapePainter(this.route);
+  RouteShapePainter(this.route, {required this.ink, required this.paper});
 
   /// Route points mapped into [size], keeping aspect ratio and centred.
   @visibleForTesting
@@ -154,35 +171,31 @@ class RouteShapePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pts = fit(route, size);
-    final path = Path()..addPolygon(pts, false);
-    final shader = LinearGradient(
-      colors: const [Color(0xFF2563EB), TripCard._cyan],
-    ).createShader(Rect.fromPoints(pts.first, pts.last).inflate(1));
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 12
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = TripCard._cyan.withValues(alpha: 0.16),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..shader = shader,
-    );
-    canvas.drawCircle(pts.first, 5, Paint()..color = Colors.white);
-    canvas.drawCircle(pts.last, 7, Paint()..color = TripCard._cyan);
-    canvas.drawCircle(pts.last, 3, Paint()..color = Colors.white);
+    final pts = fit(route, size, pad: 14);
+    canvas
+      ..drawPath(
+        Path()..addPolygon(pts, false),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = ink,
+      )
+      // Open ring where it began, solid dot where it ended.
+      ..drawCircle(pts.first, 7, Paint()..color = paper)
+      ..drawCircle(
+        pts.first,
+        7,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = ink,
+      )
+      ..drawCircle(pts.last, 9, Paint()..color = ink);
   }
 
   @override
-  bool shouldRepaint(RouteShapePainter old) => old.route != route;
+  bool shouldRepaint(RouteShapePainter old) =>
+      old.route != route || old.ink != ink;
 }

@@ -346,7 +346,7 @@ class MeterProvider extends ChangeNotifier {
           distanceFilter: distanceFilter,
           foregroundNotificationConfig: const ForegroundNotificationConfig(
             notificationTitle: 'Trip in progress',
-            notificationText: 'Byahe Meter is measuring your trip.',
+            notificationText: 'Biyahe Meter is measuring your trip.',
             notificationChannelName: 'Trip in progress',
             // Partial CPU wake lock so the waiting-time timer keeps ticking.
             enableWakeLock: true,

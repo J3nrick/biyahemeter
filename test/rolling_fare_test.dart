@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:biyahe_meter/features/meter/home_screen.dart';
+import 'package:biyahe_meter/features/meter/widgets/rolling_fare.dart';
 
 void main() {
   Widget fare(String text) => MaterialApp(

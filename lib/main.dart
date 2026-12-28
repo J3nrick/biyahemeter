@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:biyahe_meter/core/app_info.dart';
 import 'package:biyahe_meter/core/theme/app_theme.dart';
 import 'package:biyahe_meter/core/theme/theme_provider.dart';
 import 'package:biyahe_meter/core/utils/reduced_motion.dart';
@@ -61,12 +63,18 @@ Future<void> main() async {
   warmUp();
   TripLiveService().init(meter);
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-    ),
-  );
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  LicenseRegistry.addLicense(() async* {
+    for (final (font, file) in const [
+      ('Saira', 'OFL-Saira'),
+      ('Saira Stencil One', 'OFL-SairaStencilOne'),
+    ]) {
+      yield LicenseEntryWithLineBreaks(
+        [font],
+        await rootBundle.loadString('assets/fonts/$file.txt'),
+      );
+    }
+  });
 
   runApp(
     BiyaheMeterApp(
@@ -117,32 +125,36 @@ class BiyaheMeterApp extends StatelessWidget {
         Provider(create: (_) => AnalyticsService()),
       ],
       child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, _) {
-          final isDark = themeProvider.isDarkMode;
-          final overlay = SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness:
-                isDark ? Brightness.light : Brightness.dark,
-            systemNavigationBarColor:
-                isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
-            systemNavigationBarIconBrightness:
-                isDark ? Brightness.light : Brightness.dark,
-          );
-
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: overlay,
-            child: MaterialApp(
-              title: 'BiyaheMeter PH',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-              scrollBehavior: const MaterialScrollBehavior().copyWith(scrollbars: false),
-              builder: applyReducedMotion,
-              home: const _SplashGate(),
-            ),
-          );
-        },
+        builder: (context, themeProvider, _) => MaterialApp(
+          title: AppInfo.name,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeProvider.mode,
+          scrollBehavior: const MaterialScrollBehavior().copyWith(
+            scrollbars: false,
+          ),
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+                statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+                systemNavigationBarColor: Theme.of(
+                  context,
+                ).scaffoldBackgroundColor,
+                systemNavigationBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+              child: applyReducedMotion(context, child),
+            );
+          },
+          home: const _SplashGate(),
+        ),
       ),
     );
   }

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+2
+version: 2.0.0+3
 
 environment:
   sdk: ^3.10.7
@@ -36,7 +36,6 @@ dependencies:
   latlong2: ^0.9.1
   geolocator: ^13.0.2
   provider: ^6.1.2
-  font_awesome_flutter: ^11.0.0
   intl: ^0.20.2
   wakelock_plus: ^1.3.1
   flutter_native_splash: ^2.4.7
@@ -45,9 +44,7 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^13.3.0
   pdf: ^3.12.0
-  printing: ^5.14.3
   uuid: ^4.6.0
-  http: ^1.6.0
   dio: ^5.11.0
   dio_cache_interceptor: ^4.0.7
   flutter_map_cache: ^2.1.0
@@ -78,31 +75,31 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/
+    - assets/fonts/OFL-Saira.txt
+    - assets/fonts/OFL-SairaStencilOne.txt
 
   # Bundled (not fetched by google_fonts), so text is right on the first frame
   # and offline. Latin subsets, SIL OFL: see assets/fonts/OFL-*.txt.
   fonts:
-    - family: Inter
+    # Interface text. Static cuts of the variable font at 96% width.
+    - family: Saira
       fonts:
-        - asset: assets/fonts/Inter-400.ttf
+        - asset: assets/fonts/Saira-400.ttf
           weight: 400
-        - asset: assets/fonts/Inter-500.ttf
+        - asset: assets/fonts/Saira-500.ttf
           weight: 500
-        - asset: assets/fonts/Inter-600.ttf
+        - asset: assets/fonts/Saira-600.ttf
           weight: 600
-        - asset: assets/fonts/Inter-700.ttf
+        - asset: assets/fonts/Saira-700.ttf
           weight: 700
-        - asset: assets/fonts/Inter-800.ttf
-          weight: 800
+    # Fares and ride names; same family as the logo's lettering.
+    - family: Saira Stencil One
+      fonts:
+        - asset: assets/fonts/SairaStencilOne.ttf
     # Flutter web downloads Roboto unless a font by that name is bundled.
     - family: Roboto
       fonts:
-        - asset: assets/fonts/Inter-400.ttf
-    - family: Orbitron
-      fonts:
-        - asset: assets/fonts/Orbitron-700.ttf
-          weight: 700
+        - asset: assets/fonts/Saira-400.ttf
 
 flutter_launcher_icons:
   android: "ic_launcher"
@@ -119,17 +116,17 @@ flutter_launcher_icons:
     image_path: "assets/images/app_icon.png"
     icon_size: 48
 
-# Plain navy launch screen (no logo): the animated Flutter splash is the
+# Plain green launch screen (no logo): the animated Flutter splash is the
 # brand moment. Colour matches its backdrop. Regenerate with:
 #   dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#060D20"
+  color: "#0F3D34"
   fullscreen: true
   android_12:
     # Android 12+ always draws an icon on the system splash; make it invisible.
     image: assets/native_splash/transparent.png
-    icon_background_color: "#060D20"
-    color: "#060D20"
+    icon_background_color: "#0F3D34"
+    color: "#0F3D34"
   web: false
 
   # An image asset can refer to one or more resolution-specific "variants", see

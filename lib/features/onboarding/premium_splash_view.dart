@@ -6,10 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:biyahe_meter/core/brand/logo_paths.dart';
+import 'package:biyahe_meter/core/theme/stock.dart';
 
 /// Screen 1: the splash. "The road is the meter."
 ///
-/// 1. A headlight drives along the logo's blue road, laying it down as it goes.
+/// 1. A headlight drives along the logo's road, laying it down as it goes.
 /// 2. BIYAHE rises out of the road, each letter as the car passes it.
 /// 3. METER spins like a taximeter: digits roll and click into letters.
 /// 4. [SplashIris] opens the app with a GPS ping (see main.dart).
@@ -18,7 +19,7 @@ import 'package:biyahe_meter/core/brand/logo_paths.dart';
 /// Tap anywhere to skip. Reduced motion shows the finished logo, still.
 ///
 /// PERFORMANCE: one [CustomPainter] repainted by the controller. Everything is
-/// vector fills parsed once; glows are gradients. No layers, blurs or images.
+/// vector fills parsed once; the beam is a gradient. No layers, blurs or images.
 class SplashScreen extends StatefulWidget {
   /// The logo is complete and still: a safe moment to build the next screen,
   /// so its first-frame cost never lands in the middle of an animation.
@@ -37,8 +38,8 @@ class SplashScreen extends StatefulWidget {
     this.quick = false,
   });
 
-  /// Same flat navy as the native and web launch screens, so there's no blink.
-  static const navy = Color(0xFF060D20);
+  /// Same flat green as the native and web launch screens, so there's no blink.
+  static const ground = Print.bottle;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -123,7 +124,7 @@ class _SplashScreenState extends State<SplashScreen>
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: SplashScreen.navy,
+        systemNavigationBarColor: SplashScreen.ground,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Semantics(
@@ -136,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen>
           onTap: _finish,
           child: ExcludeSemantics(
             child: ColoredBox(
-              color: SplashScreen.navy,
+              color: SplashScreen.ground,
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: SplashPainter(_anim),
@@ -174,8 +175,7 @@ class SplashPainter extends CustomPainter {
   static const double _rollStart = 420, _rollStep = 90, _rollMs = 460;
 
   static const _white = Color(0xFFFFFFFF);
-  static const _road = Color(0xFF2FB6F8);
-  static const _cyan = Color(0xFF41D1FF);
+  static final _yellow = Stock.yellow.color;
   static const _tagline = 'Sakay na.';
 
   static final Path _roadPath = LogoPaths.parse(LogoPaths.road);
@@ -222,8 +222,6 @@ class SplashPainter extends CustomPainter {
     final s = logoW / LogoPaths.bounds.width;
     final center = Offset(size.width / 2, size.height * 0.47);
 
-    _paintBackdrop(canvas, size, center, logoW, _seg(ms, 0, 900));
-
     canvas.save();
     // A slow push-in keeps the frame alive while the logo builds.
     final push = 0.965 + 0.035 * _seg(ms, 0, restMs, Curves.easeOutCubic);
@@ -240,25 +238,6 @@ class SplashPainter extends CustomPainter {
     _paintTagline(canvas, center, logoW, _seg(ms, 950, 1230, Curves.easeOut));
   }
 
-  void _paintBackdrop(
-    Canvas canvas,
-    Size size,
-    Offset center,
-    double logoW,
-    double t,
-  ) {
-    if (t <= 0) return;
-    final r = logoW * 1.15;
-    _fill
-      ..color = _white
-      ..shader = ui.Gradient.radial(center, r, [
-        const Color(0xFF123065).withValues(alpha: 0.75 * t),
-        const Color(0x00123065),
-      ]);
-    canvas.drawCircle(center, r, _fill);
-    _fill.shader = null;
-  }
-
   void _paintLetters(Canvas canvas, double ms) {
     canvas.save();
     // Letters come up from behind the road; the road is painted over the edge.
@@ -267,9 +246,9 @@ class SplashPainter extends CustomPainter {
       final t0 = _riseAt[i];
       if (ms <= t0) continue;
       final rise = _seg(ms, t0, t0 + 430, const Cubic(0.22, 1.45, 0.36, 1));
-      // Lit by the headlight as it passes, then settles to white.
+      // Lit by the headlight as it passes, then settles to yellow.
       final lit = 1 - _seg(ms, t0 + 60, t0 + 420, Curves.easeOut);
-      _fill.color = Color.lerp(_white, _cyan, lit * 0.85)!;
+      _fill.color = Color.lerp(_yellow, _white, lit)!;
       canvas
         ..save()
         ..translate(0, (1 - rise) * 300);
@@ -281,7 +260,7 @@ class SplashPainter extends CustomPainter {
 
   void _paintRoad(Canvas canvas, double ms) {
     final head = _headAt(ms);
-    _fill.color = _road;
+    _fill.color = _yellow;
     canvas
       ..save()
       ..clipRect(Rect.fromLTRB(-100, 340, math.max(head, -100), 460))
@@ -312,7 +291,7 @@ class SplashPainter extends CustomPainter {
       final start = _rollStart + i * _rollStep;
       if (ms < start) break;
       final t = _seg(ms, start, start + _rollMs, const Cubic(0.16, 1, 0.3, 1));
-      _fill.color = _cyan.withValues(alpha: _seg(ms, start, start + 90));
+      _fill.color = _yellow.withValues(alpha: _seg(ms, start, start + 90));
       if (t >= 1) {
         canvas.drawPath(_meter[i], _fill);
         continue;
@@ -369,8 +348,8 @@ class SplashPainter extends CustomPainter {
     _fill
       ..color = _white
       ..shader = ui.Gradient.linear(Offset(x, y), Offset(x + 330, y), [
-        const Color(0xFFBFEBFF).withValues(alpha: 0.42 * a),
-        const Color(0x00BFEBFF),
+        const Color(0xFFFFF3C4).withValues(alpha: 0.42 * a),
+        const Color(0x00FFF3C4),
       ]);
     canvas.drawPath(beam, _fill);
 
@@ -393,8 +372,8 @@ class SplashPainter extends CustomPainter {
       92,
       [
         _white.withValues(alpha: a),
-        const Color(0xFF8FE3FF).withValues(alpha: 0.55 * a),
-        const Color(0x0041D1FF),
+        const Color(0xFFFFE98A).withValues(alpha: 0.55 * a),
+        const Color(0x00F6D860),
       ],
       const [0.0, 0.18, 1.0],
     );
@@ -409,11 +388,10 @@ class SplashPainter extends CustomPainter {
       text: TextSpan(
         text: _tagline,
         style: TextStyle(
-          fontFamily: 'Inter',
-          color: _white.withValues(alpha: 0.78 * t),
+          fontFamily: 'Saira',
+          color: _yellow.withValues(alpha: t),
           fontSize: fontSize,
-          fontWeight: FontWeight.w500,
-          letterSpacing: fontSize * 0.08,
+          fontWeight: FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -432,7 +410,7 @@ class SplashPainter extends CustomPainter {
   bool shouldRepaint(SplashPainter old) => old.anim != anim;
 }
 
-/// Opens [child] over the splash with a GPS ping: a cyan ring that grows from
+/// Opens [child] over the splash with a GPS ping: a yellow ring that grows from
 /// where the map's location dot sits, with the app inside it.
 class SplashIris extends StatelessWidget {
   const SplashIris({super.key, required this.animation, required this.child});
@@ -501,7 +479,7 @@ class _PingPainter extends CustomPainter {
     ]) {
       p
         ..strokeWidth = width
-        ..color = const Color(0xFF41D1FF).withValues(alpha: alpha * fade);
+        ..color = Stock.yellow.color.withValues(alpha: alpha * fade);
       canvas.drawCircle(o, r + grow * (0.3 + v), p);
     }
   }

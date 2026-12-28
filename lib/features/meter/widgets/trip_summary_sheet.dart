@@ -3,16 +3,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:biyahe_meter/core/models/trip_record.dart';
-import 'package:biyahe_meter/core/theme/app_theme.dart';
+import 'package:biyahe_meter/core/utils/money.dart';
 import 'package:biyahe_meter/core/utils/trip_calculator.dart';
+import 'package:biyahe_meter/core/widgets/controls.dart';
 import 'package:biyahe_meter/features/history/history_provider.dart';
 import 'package:biyahe_meter/features/meter/meter_provider.dart';
-import 'package:biyahe_meter/features/meter/widgets/premium_buttons.dart';
 import 'package:biyahe_meter/features/meter/widgets/trip_card.dart';
 import 'package:biyahe_meter/features/split/barkada_provider.dart';
 import 'package:biyahe_meter/features/split/split_screen.dart';
@@ -71,29 +70,106 @@ Future<TripNext> showTripSummarySheet(BuildContext context) async {
   }
 
   if (!context.mounted) return TripNext.keep;
-
-  final next = await showModalBottomSheet<TripNext>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => _TripSummarySheet(trip: trip, route: route),
+  final next = await _open<TripNext>(
+    context,
+    TripSheet(
+      trip: trip,
+      route: route,
+      bottom: (ctx) => Row(
+        children: [
+          Expanded(
+            child: LineButton(
+              label: 'Keep riding',
+              onPressed: () => Navigator.pop(ctx, TripNext.resume),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SolidButton(
+              label: 'Done',
+              onPressed: () => Navigator.pop(ctx, TripNext.finish),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
   // Swiped away: totals stay, so an accidental Stop costs nothing.
   return next ?? TripNext.keep;
 }
 
-class _TripSummarySheet extends StatelessWidget {
+/// A trip from the past, with the same things to do with it.
+Future<void> showPastTrip(BuildContext context, TripRecord trip) {
+  final history = context.read<HistoryProvider>();
+  return _open<void>(
+    context,
+    TripSheet(
+      trip: trip,
+      bottom: (ctx) => Row(
+        children: [
+          Expanded(
+            child: LineButton(
+              label: 'Delete trip',
+              onPressed: () async {
+                final ok = await confirm(
+                  ctx,
+                  title: 'Delete this trip?',
+                  body: 'It comes off your totals too.',
+                  action: 'Delete trip',
+                );
+                if (!ok) return;
+                await history.deleteTrip(trip.id);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SolidButton(
+              label: 'Done',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<T?> _open<T>(BuildContext context, Widget sheet) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (_) => FractionallySizedBox(heightFactor: 0.96, child: sheet),
+    );
+
+class TripSheet extends StatefulWidget {
   final TripRecord trip;
-
   final List<LatLng> route;
-  final _cardKey = GlobalKey();
+  final WidgetBuilder bottom;
 
-  _TripSummarySheet({required this.trip, required this.route});
+  const TripSheet({
+    super.key,
+    required this.trip,
+    required this.bottom,
+    this.route = const [],
+  });
 
-  Future<void> _shareCard(ReceiptService receipt) async {
+  @override
+  State<TripSheet> createState() => _TripSheetState();
+}
+
+class _TripSheetState extends State<TripSheet> {
+  final _ticket = GlobalKey();
+
+  TripRecord get trip => widget.trip;
+
+  Future<void> _sharePicture(ReceiptService receipt) async {
     try {
       final boundary =
-          _cardKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          _ticket.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
@@ -104,190 +180,117 @@ class _TripSummarySheet extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = AppTheme.mutedOf(context);
-    final money = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
+  Future<void> _share() async {
     final receipt = context.read<ReceiptService>();
-    final barkada = context.read<BarkadaProvider>();
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: AppTheme.borderOf(context).withValues(alpha: 0.6),
-              width: 0.8,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.16),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
+    final how = await showModalBottomSheet<Future<void> Function()>(
+      context: context,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Share as', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              ActionRow(
+                icon: CupertinoIcons.photo,
+                label: 'Picture',
+                note: 'This ticket. No map or coordinates on it',
+                onTap: () => Navigator.pop(ctx, () => _sharePicture(receipt)),
+              ),
+              ActionRow(
+                icon: CupertinoIcons.doc_text,
+                label: 'PDF',
+                note: 'For records and reimbursement',
+                onTap: () => Navigator.pop(ctx, () => receipt.sharePdf(trip)),
+              ),
+              ActionRow(
+                icon: CupertinoIcons.chat_bubble,
+                label: 'Message',
+                note: 'Includes a link to the route on Google Maps',
+                last: true,
+                onTap: () =>
+                    Navigator.pop(ctx, () => receipt.shareSummaryText(trip)),
               ),
             ],
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 5,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: muted.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Trip complete',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  '${trip.presetName} · ${DateFormat('MMM d, h:mm a').format(trip.endedAt)}',
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                ),
-                const SizedBox(height: 16),
-                RepaintBoundary(
-                  key: _cardKey,
-                  child: TripCard(
-                    trip: trip,
-                    route: route,
-                    fareStyle: AppTheme.fareStyle(
-                      brightness: Brightness.dark,
-                      fontSize: 38,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                PremiumConfirmButton(
-                  label: barkada.riding
-                      ? 'Split between ${barkada.count}'
-                      : 'Split with friends',
-                  enabled: true,
-                  icon: CupertinoIcons.person_2_fill,
-                  onPressed: () => SplitScreen.open(context, trip),
-                ),
-                const SizedBox(height: 10),
-                _line(
-                  context,
-                  'Distance',
-                  '${trip.distanceKm.toStringAsFixed(2)} km',
-                ),
-                _line(
-                  context,
-                  'Duration',
-                  '${trip.duration.inMinutes}m ${trip.duration.inSeconds % 60}s',
-                ),
-                _line(
-                  context,
-                  'Avg speed',
-                  '${trip.averageSpeedKmh.toStringAsFixed(1)} km/h',
-                ),
-                _line(context, 'Flagdown', money.format(trip.baseFare)),
-                _line(
-                  context,
-                  'Distance fare',
-                  money.format(trip.distanceFare),
-                ),
-                _line(context, 'Waiting fare', money.format(trip.waitingFare)),
-                if (trip.discountApplied)
-                  _line(
-                    context,
-                    'Discount',
-                    '- ${money.format(trip.discountAmount)}',
-                  ),
-                const SizedBox(height: 14),
-                PremiumSurfaceButton(
-                  icon: CupertinoIcons.share,
-                  title: 'Share trip card',
-                  subtitle: 'A picture of your route and fare',
-                  onPressed: () => _shareCard(receipt),
-                ),
-                const SizedBox(height: 8),
-                PremiumSurfaceButton(
-                  icon: CupertinoIcons.doc,
-                  title: 'Share PDF receipt',
-                  subtitle: 'For records and reimbursement',
-                  onPressed: () => receipt.sharePdf(trip),
-                ),
-                const SizedBox(height: 8),
-                PremiumSurfaceButton(
-                  icon: CupertinoIcons.doc_richtext,
-                  title: 'Preview PDF receipt',
-                  subtitle: 'Open system print / PDF preview',
-                  onPressed: () => receipt.previewPdf(trip),
-                ),
-                const SizedBox(height: 8),
-                PremiumSurfaceButton(
-                  icon: CupertinoIcons.chat_bubble_text,
-                  title: 'Share as text',
-                  subtitle: 'WhatsApp, Messenger, SMS',
-                  onPressed: () => receipt.shareSummaryText(trip),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () =>
-                            Navigator.pop(context, TripNext.resume),
-                        child: const Text('Continue trip'),
-                      ),
-                    ),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () =>
-                            Navigator.pop(context, TripNext.finish),
-                        child: const Text('Done'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
         ),
       ),
     );
+    await how?.call();
   }
 
-  Widget _line(BuildContext context, String label, String value) {
-    final muted = AppTheme.mutedOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: muted),
-            ),
+  @override
+  Widget build(BuildContext context) {
+    final barkada = context.watch<BarkadaProvider>();
+    final saved = context.select<HistoryProvider, bool>(
+      (h) => h.splitOf(trip.id) != null,
+    );
+    final splitLabel = saved
+        ? 'See the split'
+        : barkada.riding
+        ? 'Split by ${barkada.count}'
+        : 'Split fare';
+    void split() => SplitScreen.open(context, trip);
+    final discounted = trip.discountAmount > 0;
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            children: [
+              RepaintBoundary(
+                key: _ticket,
+                child: TripCard(trip: trip, route: widget.route),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: LineButton(
+                      label: splitLabel,
+                      icon: CupertinoIcons.person_2,
+                      onPressed: split,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LineButton(
+                      label: 'Share',
+                      icon: CupertinoIcons.share,
+                      onPressed: _share,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              LedgerRow('Starting fare', money(trip.baseFare)),
+              LedgerRow('Distance', money(trip.distanceFare)),
+              LedgerRow(
+                'Waiting',
+                money(trip.waitingFare),
+                last: !discounted,
+              ),
+              if (discounted)
+                LedgerRow(
+                  '${trip.discountPercent.toStringAsFixed(0)}% off',
+                  '−${money(trip.discountAmount)}',
+                  last: true,
+                ),
+            ],
           ),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+            child: widget.bottom(context),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
