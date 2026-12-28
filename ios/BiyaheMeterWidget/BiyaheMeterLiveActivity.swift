@@ -21,17 +21,29 @@ extension LiveActivitiesAppAttributes {
 // Same value as TripLiveService.appGroupId in lib/services/trip_live_service.dart.
 private let sharedDefaults = UserDefaults(suiteName: "group.ph.biyahemeter.app")
 
-// Brand accent from AppTheme: #1F4B99 light, #7AA2E3 dark (both ≥4.5:1 on their backgrounds).
-private let accent = Color(UIColor { traits in
-  traits.userInterfaceStyle == .dark
-    ? UIColor(red: 0x7A / 255, green: 0xA2 / 255, blue: 0xE3 / 255, alpha: 1)
-    : UIColor(red: 0x1F / 255, green: 0x4B / 255, blue: 0x99 / 255, alpha: 1)
-})
-private let islandAccent = Color(red: 0x7A / 255, green: 0xA2 / 255, blue: 0xE3 / 255)
+// The app's ticket: bottle-green ink on the ride's paper (lib/core/theme/stock.dart).
+private let bottle = Color(red: 0x0F / 255, green: 0x3D / 255, blue: 0x34 / 255)
+private let yellow = Color(red: 0xF6 / 255, green: 0xD8 / 255, blue: 0x60 / 255)
 
-/// Values written by TripLiveService (keys: fare, distance, elapsed, waiting, preset).
+private extension Color {
+  /// "F6D860" as sent by TripLiveService; the taxi's yellow if it's missing.
+  init(paper hex: String) {
+    guard hex.count == 6, let v = UInt32(hex, radix: 16) else {
+      self = yellow
+      return
+    }
+    self.init(
+      red: Double((v >> 16) & 0xFF) / 255,
+      green: Double((v >> 8) & 0xFF) / 255,
+      blue: Double(v & 0xFF) / 255
+    )
+  }
+}
+
+/// Values written by TripLiveService (keys: fare, distance, elapsed, waiting, preset, paper).
 private struct Trip {
   let fare, distance, elapsed, waiting, preset: String
+  let paper: Color
 
   init(_ attributes: LiveActivitiesAppAttributes) {
     func value(_ key: String) -> String {
@@ -42,10 +54,11 @@ private struct Trip {
     elapsed = value("elapsed")
     waiting = value("waiting")
     preset = value("preset")
+    paper = Color(paper: value("paper"))
   }
 
   var details: String {
-    [distance, elapsed, waiting].filter { !$0.isEmpty }.joined(separator: " · ")
+    [distance, elapsed, waiting].filter { !$0.isEmpty }.joined(separator: ", ")
   }
 
   /// "₱123.45" read aloud as "123.45 pesos".
@@ -57,16 +70,17 @@ private struct Trip {
 struct BiyaheMeterLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LiveActivitiesAppAttributes.self) { context in
-      LockScreenTripView(trip: Trip(context.attributes))
-        .activityBackgroundTint(Color(.systemBackground))
-        .activitySystemActionForegroundColor(accent)
+      let trip = Trip(context.attributes)
+      LockScreenTripView(trip: trip)
+        .activityBackgroundTint(trip.paper)
+        .activitySystemActionForegroundColor(bottle)
     } dynamicIsland: { context in
       let trip = Trip(context.attributes)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Label("Trip", systemImage: "car.fill")
+          Label(trip.preset, systemImage: "car.fill")
             .font(.caption.weight(.semibold))
-            .foregroundStyle(islandAccent)
+            .foregroundStyle(trip.paper)
         }
         DynamicIslandExpandedRegion(.trailing) {
           Text(trip.fare)
@@ -80,7 +94,7 @@ struct BiyaheMeterLiveActivity: Widget {
         }
       } compactLeading: {
         Image(systemName: "car.fill")
-          .foregroundStyle(islandAccent)
+          .foregroundStyle(trip.paper)
           .accessibilityHidden(true)
       } compactTrailing: {
         Text(trip.fare)
@@ -88,7 +102,7 @@ struct BiyaheMeterLiveActivity: Widget {
           .accessibilityLabel("Fare \(trip.spokenFare)")
       } minimal: {
         Image(systemName: "car.fill")
-          .foregroundStyle(islandAccent)
+          .foregroundStyle(trip.paper)
           .accessibilityLabel("Trip in progress")
       }
     }
@@ -100,27 +114,24 @@ private struct LockScreenTripView: View {
 
   var body: some View {
     HStack(alignment: .center, spacing: 14) {
-      VStack(alignment: .leading, spacing: 4) {
-        Label("Trip in progress", systemImage: "car.fill")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(accent)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(trip.preset.isEmpty ? "Trip in progress" : trip.preset)
+          .font(.subheadline.weight(.semibold))
         Text(trip.fare)
-          .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
+          .font(.system(size: 40, weight: .heavy).monospacedDigit())
           .minimumScaleFactor(0.6)
           .lineLimit(1)
           .accessibilityLabel("Fare \(trip.spokenFare)")
-        if !trip.preset.isEmpty {
-          Text(trip.preset)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
       }
       Spacer(minLength: 8)
-      Text(trip.details.replacingOccurrences(of: " · ", with: "\n"))
-        .font(.subheadline.monospacedDigit())
-        .multilineTextAlignment(.trailing)
-        .foregroundStyle(.secondary)
+      VStack(alignment: .trailing, spacing: 2) {
+        ForEach([trip.distance, trip.elapsed, trip.waiting].filter { !$0.isEmpty }, id: \.self) {
+          Text($0)
+        }
+      }
+      .font(.subheadline.weight(.medium).monospacedDigit())
     }
+    .foregroundStyle(bottle)
     .padding(16)
   }
 }

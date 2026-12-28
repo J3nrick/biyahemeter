@@ -103,14 +103,14 @@ flutter:
 
 flutter_launcher_icons:
   android: "ic_launcher"
-  ios: true
-  # Opaque square (App Store rejects transparent icons, ITMS-90717).
+  # iOS uses one 1024 px icon with light, dark and tinted looks, made by hand
+  # in ios/Runner/Assets.xcassets/AppIcon.appiconset. Don't regenerate it.
+  ios: false
   image_path: "assets/images/app_icon.png"
-  remove_alpha_ios: true
   min_sdk_android: 21
   web:
     generate: false # web/icons are hand-made; keep them
-    image_path: "assets/images/logo.png"
+    image_path: "assets/images/app_icon.png"
   windows:
     generate: true
     image_path: "assets/images/app_icon.png"

@@ -220,7 +220,10 @@ class _SplitScreenState extends State<SplitScreen> {
                 Padding(
                   padding: pad,
                   child: _FieldRow(
-                    label: 'Pay ${_split.nameOf(_split.payer)} at',
+                    label: _split.riders[_split.payer].name.trim().isEmpty &&
+                            _split.payer == 0
+                        ? 'Pay me at'
+                        : 'Pay ${_split.nameOf(_split.payer)} at',
                     note: 'GCash or Maya, added to the message',
                     field: _Box(
                       child: TextField(

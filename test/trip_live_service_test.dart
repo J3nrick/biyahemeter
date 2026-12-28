@@ -59,7 +59,7 @@ void main() {
     expect(named('show'), hasLength(1));
     final args = named('show').first.arguments as Map;
     expect(args['id'], 75415); // geolocator's foreground-service notification
-    expect(args['title'], '₱45.00 · Trip in progress');
+    expect(args['title'], '₱45.00, trip in progress');
 
     // A new fare within 3 s is coalesced, not posted on every GPS fix.
     meter

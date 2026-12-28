@@ -13,7 +13,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>biyahe_meter</string>
+		<string>Biyahe Meter</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -23,9 +23,9 @@
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>Biyahe Meter uses your location to measure trip distance and calculate the fare.</string>
+		<string>Biyahe Meter shows where you are on the map and measures how far you ride to work out the fare. Your location stays on this phone.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-		<string>Biyahe Meter keeps measuring your trip while the phone is locked, so the fare stays accurate.</string>
+		<string>During a trip, Biyahe Meter keeps measuring the distance while the phone is locked or you use another app, so the fare stays right. It stops when you stop the trip.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>location</string>
@@ -46,23 +46,10 @@
 		<key>UISupportedInterfaceOrientations</key>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
-			<string>UIInterfaceOrientationLandscapeLeft</string>
-			<string>UIInterfaceOrientationLandscapeRight</string>
-		</array>
-		<key>UISupportedInterfaceOrientations~ipad</key>
-		<array>
-			<string>UIInterfaceOrientationPortrait</string>
-			<string>UIInterfaceOrientationPortraitUpsideDown</string>
-			<string>UIInterfaceOrientationLandscapeLeft</string>
-			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
-		<key>UIStatusBarHidden</key>
-		<true/>
-		<key>UIViewControllerBasedStatusBarAppearance</key>
-		<false/>
 	</dict>
 </plist>

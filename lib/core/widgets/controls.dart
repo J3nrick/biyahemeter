@@ -185,7 +185,8 @@ class InkTabs<T> extends StatelessWidget {
           },
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-            child: Center(
+            child: Align(
+              alignment: spread ? Alignment.center : Alignment.centerLeft,
               widthFactor: 1,
               heightFactor: 1,
               child: IntrinsicWidth(

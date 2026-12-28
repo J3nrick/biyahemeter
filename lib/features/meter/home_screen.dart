@@ -41,6 +41,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _min = 0.12, _max = 0.90;
 
+  /// Where the ticket rests. One list kept across rebuilds: a new list counts
+  /// as a change, and the sheet then snaps back under your finger on every GPS
+  /// update.
+  List<double> _rest = const [0.42];
+
   @override
   void initState() {
     super.initState();
@@ -147,6 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final grow = (scaler.scale(16) / 16 - 1).clamp(0.0, 0.3);
     final peekHeight = 352 + 190 * grow + mq.padding.bottom;
     final peek = (peekHeight / mq.size.height).clamp(0.30, 0.72);
+    if (_rest.single != peek) _rest = [peek];
     final print = Print.of(context, meter.activePreset.stock);
 
     final sheet = DraggableScrollableSheet(
@@ -158,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
       maxChildSize: _max,
       snap: true,
       shouldCloseOnMinExtent: false,
-      snapSizes: [peek],
+      snapSizes: _rest,
       builder: (context, scroll) => _FareTicket(
         scroll: scroll,
         meter: meter,

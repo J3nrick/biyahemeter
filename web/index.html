@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Estimate taxi, TNVS, jeepney and tricycle fares from your GPS trip, then split the bill with your barkada.">
-  <meta name="theme-color" content="#060D20">
+  <meta name="theme-color" content="#0F3D34">
   <meta property="og:title" content="Biyahe Meter">
   <meta property="og:description" content="Know your fare before you pay. Split it with your barkada.">
   <meta property="og:type" content="website">
@@ -14,12 +14,12 @@
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="BiyaheMeter">
+  <meta name="apple-mobile-web-app-title" content="Biyahe Meter">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <link rel="icon" type="image/png" href="favicon.png">
 
-  <title>BiyaheMeter PH</title>
+  <title>Biyahe Meter</title>
   <link rel="manifest" href="manifest.json">
 
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
@@ -40,7 +40,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #060D20;
+      background: #0F3D34;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
     flt-glass-pane,
@@ -64,7 +64,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #060D20;
+      background: #0F3D34;
       z-index: 9999;
       transition: opacity 180ms linear;
       user-select: none;
@@ -107,7 +107,7 @@
 <body>
   <!-- A lane-dash loader only: the animated Flutter splash is the brand moment. -->
   <div id="splash" role="status" aria-label="Loading Biyahe Meter">
-    <svg viewBox="0 -14 470 28" fill="#2FB6F8" aria-hidden="true"><g class="lane"><rect x="0" y="-9.0" width="18.0" height="18.0" rx="2.5" style="animation-delay:0ms"/><rect x="30" y="-8.6" width="17.2" height="17.2" rx="2.5" style="animation-delay:55ms"/><rect x="60" y="-8.2" width="16.4" height="16.5" rx="2.5" style="animation-delay:110ms"/><rect x="90" y="-7.9" width="15.6" height="15.7" rx="2.5" style="animation-delay:165ms"/><rect x="120" y="-7.5" width="14.8" height="15.0" rx="2.5" style="animation-delay:220ms"/><rect x="150" y="-7.1" width="14.0" height="14.2" rx="2.5" style="animation-delay:275ms"/><rect x="180" y="-6.7" width="13.2" height="13.4" rx="2.5" style="animation-delay:330ms"/><rect x="210" y="-6.3" width="12.4" height="12.7" rx="2.5" style="animation-delay:385ms"/><rect x="240" y="-6.0" width="11.6" height="11.9" rx="2.5" style="animation-delay:440ms"/><rect x="270" y="-5.6" width="10.8" height="11.2" rx="2.5" style="animation-delay:495ms"/><rect x="300" y="-5.2" width="10.0" height="10.4" rx="2.5" style="animation-delay:550ms"/><rect x="330" y="-4.8" width="9.2" height="9.6" rx="2.5" style="animation-delay:605ms"/><rect x="360" y="-4.4" width="8.4" height="8.9" rx="2.5" style="animation-delay:660ms"/><rect x="390" y="-4.1" width="7.6" height="8.1" rx="2.5" style="animation-delay:715ms"/><rect x="420" y="-3.7" width="6.8" height="7.4" rx="2.5" style="animation-delay:770ms"/><rect x="450" y="-3.3" width="6.0" height="6.6" rx="2.5" style="animation-delay:825ms"/></g></svg>
+    <svg viewBox="0 -14 470 28" fill="#F6D860" aria-hidden="true"><g class="lane"><rect x="0" y="-9.0" width="18.0" height="18.0" rx="2.5" style="animation-delay:0ms"/><rect x="30" y="-8.6" width="17.2" height="17.2" rx="2.5" style="animation-delay:55ms"/><rect x="60" y="-8.2" width="16.4" height="16.5" rx="2.5" style="animation-delay:110ms"/><rect x="90" y="-7.9" width="15.6" height="15.7" rx="2.5" style="animation-delay:165ms"/><rect x="120" y="-7.5" width="14.8" height="15.0" rx="2.5" style="animation-delay:220ms"/><rect x="150" y="-7.1" width="14.0" height="14.2" rx="2.5" style="animation-delay:275ms"/><rect x="180" y="-6.7" width="13.2" height="13.4" rx="2.5" style="animation-delay:330ms"/><rect x="210" y="-6.3" width="12.4" height="12.7" rx="2.5" style="animation-delay:385ms"/><rect x="240" y="-6.0" width="11.6" height="11.9" rx="2.5" style="animation-delay:440ms"/><rect x="270" y="-5.6" width="10.8" height="11.2" rx="2.5" style="animation-delay:495ms"/><rect x="300" y="-5.2" width="10.0" height="10.4" rx="2.5" style="animation-delay:550ms"/><rect x="330" y="-4.8" width="9.2" height="9.6" rx="2.5" style="animation-delay:605ms"/><rect x="360" y="-4.4" width="8.4" height="8.9" rx="2.5" style="animation-delay:660ms"/><rect x="390" y="-4.1" width="7.6" height="8.1" rx="2.5" style="animation-delay:715ms"/><rect x="420" y="-3.7" width="6.8" height="7.4" rx="2.5" style="animation-delay:770ms"/><rect x="450" y="-3.3" width="6.0" height="6.6" rx="2.5" style="animation-delay:825ms"/></g></svg>
   </div>
 
   <script src="flutter_bootstrap.js" async></script>
