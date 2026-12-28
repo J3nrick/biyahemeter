@@ -37,7 +37,7 @@ pasahe,tnvs,jeepney,tricycle,calculator,commute,split,bill,barkada,trapik,philip
 >
 > Pick your ride, tap Start trip, and Biyahe Meter follows the road with you.
 > The fare builds up from the distance you travel and the time you spend stuck
-> in traffic, and every kilometer punches a hole in your ticket.
+> in traffic, and a line of road fills up with every kilometer.
 >
 > EVERY KIND OF RIDE
 > Taxi, TNVS sedan, hatchback and SUV, traditional and modern jeepney, and
@@ -92,7 +92,7 @@ access, no ads, no gambling, no medical content. That gives the lowest rating.
 > To try it: tap "I understand", choose Taxi, tap "Start trip" and allow
 > location. With Simulator > Features > Location > City Run or Freeway Drive,
 > the fare and distance start to move within seconds. Tap "Stop trip" to see
-> the ticket, split it, or share it.
+> the trip, split it, or share it.
 >
 > Background location (UIBackgroundModes: location) is used only during a trip
 > the user has started, to keep measuring distance while the phone is locked.
